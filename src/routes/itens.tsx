@@ -1,0 +1,166 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/components/kit";
+import { brl, uid, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
+
+export const Route = createFileRoute("/itens")({
+  head: () => ({
+    meta: [
+      { title: "Itens — Gestão Gráfica" },
+      { name: "description", content: "Produtos, materiais, acabamentos e processos da gráfica." },
+      { property: "og:title", content: "Cadastro de itens" },
+      { property: "og:description", content: "Produtos, materiais, acabamentos e processos." },
+    ],
+  }),
+  component: Itens,
+});
+
+type Aba = "produtos" | "materiais" | "acabamentos" | "processos";
+const un = (u: string) => (u === "m2" ? "por m²" : u === "un" ? "unitário" : "× preço do material");
+
+function Checks({ opts, value, onChange }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void }) {
+  return (
+    <div className="grid max-h-40 grid-cols-2 gap-1 overflow-y-auto rounded-md border p-2 text-sm">
+      {opts.map((o) => (
+        <label key={o.id} className="flex items-center gap-2">
+          <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />
+          {o.nome}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function salvarItem<K extends Aba>(aba: K, item: DB[K][number]) {
+  const it = { ...item, id: item.id || uid() };
+  update((d) => {
+    const arr = d[aba] as { id: string }[];
+    const novo = item.id ? arr.map((x) => (x.id === it.id ? it : x)) : [...arr, it];
+    return { ...d, [aba]: novo };
+  });
+  toast.success("Item salvo");
+}
+
+function Itens() {
+  const db = useDB();
+  const [aba, setAba] = useState<Aba>("produtos");
+  const [q, setQ] = useState("");
+  const [prod, setProd] = useState<Produto | null>(null);
+  const [mat, setMat] = useState<Material | null>(null);
+  const [acab, setAcab] = useState<Acabamento | null>(null);
+  const [proc, setProc] = useState<Processo | null>(null);
+
+  const novo = () => {
+    if (aba === "produtos") setProd({ id: "", nome: "", icone: "Package" });
+    if (aba === "materiais") setMat({ id: "", nome: "", quantidade: 0, preco: 0, unidade: "m2", produtos: [] });
+    if (aba === "acabamentos") setAcab({ id: "", nome: "", quantidade: 0, preco: 0, modo: "m2", materiais: [] });
+    if (aba === "processos") setProc({ id: "", nome: "", preco: 0, unidade: "m2" });
+  };
+  const del = (id: string) => confirm("Excluir item?") && update((d) => ({ ...d, [aba]: (d[aba] as { id: string }[]).filter((x) => x.id !== id) }));
+  const nomes = (ids: string[], arr: { id: string; nome: string }[]) => arr.filter((a) => ids.includes(a.id)).map((a) => a.nome).join(", ");
+  const acts = (onEdit: () => void, id: string) => (
+    <td className="whitespace-nowrap text-right">
+      <button className="btn btn-ghost px-2" aria-label="Editar" onClick={onEdit}><Pencil size={14} /></button>
+      <button className="btn btn-danger px-2" aria-label="Excluir" onClick={() => del(id)}><Trash2 size={14} /></button>
+    </td>
+  );
+
+  return (
+    <div>
+      <PageHeader title="Itens" sub="Produtos, materiais, acabamentos e processos">
+        <button className="btn btn-primary" onClick={novo}><Plus size={16} />Novo</button>
+      </PageHeader>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {(["produtos", "materiais", "acabamentos", "processos"] as Aba[]).map((a) => (
+          <button key={a} onClick={() => setAba(a)} className={`btn capitalize ${aba === a ? "btn-primary" : "btn-ghost"}`}>{a}</button>
+        ))}
+        <div className="ml-auto"><Search value={q} onChange={setQ} /></div>
+      </div>
+      <div className="card-glow overflow-x-auto p-4">
+        {aba === "produtos" && (
+          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {db.produtos.filter((p) => match(q, p.nome)).map((p) => (
+              <div key={p.id} className="flex items-center gap-3 rounded-lg border p-3">
+                <div className="grid size-10 place-items-center rounded-lg bg-secondary text-primary"><Icone name={p.icone} /></div>
+                <span className="flex-1 font-semibold">{p.nome}</span>
+                <table><tbody><tr>{acts(() => setProd(p), p.id)}</tr></tbody></table>
+              </div>
+            ))}
+          </div>
+        )}
+        {aba === "materiais" && (
+          <table className="tbl"><thead><tr><th>Material</th><th>Qtd.</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
+            {db.materiais.filter((m) => match(q, m.nome)).map((m) => (
+              <tr key={m.id}><td className="font-semibold">{m.nome}</td><td>{m.quantidade}</td><td>{brl(m.preco)} {un(m.unidade)}</td>
+                <td className="text-xs text-muted-foreground">{nomes(m.produtos, db.produtos)}</td>{acts(() => setMat(m), m.id)}</tr>
+            ))}
+          </tbody></table>
+        )}
+        {aba === "acabamentos" && (
+          <table className="tbl"><thead><tr><th>Acabamento</th><th>Qtd.</th><th>Preço</th><th>Materiais</th><th /></tr></thead><tbody>
+            {db.acabamentos.filter((a) => match(q, a.nome)).map((a) => (
+              <tr key={a.id}><td className="font-semibold">{a.nome}</td><td>{a.quantidade}</td>
+                <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)} {un(a.modo)}</td>
+                <td className="text-xs text-muted-foreground">{nomes(a.materiais, db.materiais)}</td>{acts(() => setAcab(a), a.id)}</tr>
+            ))}
+          </tbody></table>
+        )}
+        {aba === "processos" && (
+          <table className="tbl"><thead><tr><th>Processo</th><th>Preço</th><th /></tr></thead><tbody>
+            {db.processos.filter((p) => match(q, p.nome)).map((p) => (
+              <tr key={p.id}><td className="font-semibold">{p.nome}</td><td>{brl(p.preco)} {un(p.unidade)}</td>{acts(() => setProc(p), p.id)}</tr>
+            ))}
+          </tbody></table>
+        )}
+      </div>
+
+      <Modal open={!!prod} onClose={() => setProd(null)} title="Produto">
+        {prod && (<div className="space-y-3">
+          <Field label="Nome"><input className="field" value={prod.nome} onChange={(e) => setProd({ ...prod, nome: e.target.value })} /></Field>
+          <Field label="Ícone"><div className="grid grid-cols-8 gap-2">{ICONES.map((i) => (
+            <button key={i} type="button" onClick={() => setProd({ ...prod, icone: i })} className={`grid size-10 place-items-center rounded-lg border ${prod.icone === i ? "border-primary bg-secondary text-primary" : ""}`}><Icone name={i} /></button>
+          ))}</div></Field>
+          <Save onSave={() => { if (!prod.nome) return; salvarItem("produtos", prod); setProd(null); }} />
+        </div>)}
+      </Modal>
+
+      <Modal open={!!mat} onClose={() => setMat(null)} title="Material">
+        {mat && (<div className="grid grid-cols-2 gap-3">
+          <Field label="Nome" className="col-span-2"><input className="field" value={mat.nome} onChange={(e) => setMat({ ...mat, nome: e.target.value })} /></Field>
+          <Field label="Quantidade em estoque"><input className="field" type="number" value={mat.quantidade} onChange={(e) => setMat({ ...mat, quantidade: +e.target.value })} /></Field>
+          <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={mat.preco} onChange={(e) => setMat({ ...mat, preco: +e.target.value })} /></Field>
+          <Field label="Cobrança" className="col-span-2"><select className="field" value={mat.unidade} onChange={(e) => setMat({ ...mat, unidade: e.target.value as Material["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
+          <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={mat.produtos} onChange={(v) => setMat({ ...mat, produtos: v })} /></Field>
+          <div className="col-span-2"><Save onSave={() => { if (!mat.nome) return; salvarItem("materiais", mat); setMat(null); }} /></div>
+        </div>)}
+      </Modal>
+
+      <Modal open={!!acab} onClose={() => setAcab(null)} title="Acabamento">
+        {acab && (<div className="grid grid-cols-2 gap-3">
+          <Field label="Nome" className="col-span-2"><input className="field" value={acab.nome} onChange={(e) => setAcab({ ...acab, nome: e.target.value })} /></Field>
+          <Field label="Quantidade em estoque"><input className="field" type="number" value={acab.quantidade} onChange={(e) => setAcab({ ...acab, quantidade: +e.target.value })} /></Field>
+          <Field label={acab.modo === "material" ? "Fator (ex.: 0.1 = 10%)" : "Preço (R$)"}><input className="field" type="number" step="0.01" value={acab.preco} onChange={(e) => setAcab({ ...acab, preco: +e.target.value })} /></Field>
+          <Field label="Cobrança" className="col-span-2"><select className="field" value={acab.modo} onChange={(e) => setAcab({ ...acab, modo: e.target.value as Acabamento["modo"] })}>
+            <option value="m2">Por m²</option><option value="un">Unitário</option><option value="material">Vinculado ao preço do material</option></select></Field>
+          <Field label="Aparece nos materiais" className="col-span-2"><Checks opts={db.materiais} value={acab.materiais} onChange={(v) => setAcab({ ...acab, materiais: v })} /></Field>
+          <div className="col-span-2"><Save onSave={() => { if (!acab.nome) return; salvarItem("acabamentos", acab); setAcab(null); }} /></div>
+        </div>)}
+      </Modal>
+
+      <Modal open={!!proc} onClose={() => setProc(null)} title="Processo">
+        {proc && (<div className="grid grid-cols-2 gap-3">
+          <Field label="Nome" className="col-span-2"><input className="field" value={proc.nome} onChange={(e) => setProc({ ...proc, nome: e.target.value })} /></Field>
+          <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={proc.preco} onChange={(e) => setProc({ ...proc, preco: +e.target.value })} /></Field>
+          <Field label="Cobrança"><select className="field" value={proc.unidade} onChange={(e) => setProc({ ...proc, unidade: e.target.value as Processo["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
+          <div className="col-span-2"><Save onSave={() => { if (!proc.nome) return; salvarItem("processos", proc); setProc(null); }} /></div>
+        </div>)}
+      </Modal>
+    </div>
+  );
+}
+
+function Save({ onSave }: { onSave: () => void }) {
+  return <div className="flex justify-end"><button className="btn btn-primary" onClick={onSave}>Salvar</button></div>;
+}

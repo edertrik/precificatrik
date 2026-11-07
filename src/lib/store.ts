@@ -1,0 +1,273 @@
+import { useSyncExternalStore } from "react";
+
+export type Unidade = "m2" | "un";
+export type Pessoa = {
+  id: string;
+  tipo: "cliente" | "fornecedor";
+  pf: boolean;
+  documento: string;
+  nome: string;
+  contato: string;
+  telefone: string;
+  email: string;
+  endereco: string;
+  observacoes: string;
+};
+export type Produto = { id: string; nome: string; icone: string };
+export type Material = {
+  id: string;
+  nome: string;
+  quantidade: number;
+  preco: number;
+  unidade: Unidade;
+  produtos: string[];
+};
+export type Acabamento = {
+  id: string;
+  nome: string;
+  quantidade: number;
+  preco: number;
+  modo: Unidade | "material";
+  materiais: string[];
+};
+export type Processo = { id: string; nome: string; preco: number; unidade: Unidade };
+export type LinhaOrc = {
+  id: string;
+  quant: number;
+  produtoId: string;
+  materialId: string;
+  processoId: string;
+  acabamentoIds: string[];
+  altura: number;
+  largura: number;
+  layout?: string;
+};
+export type StatusOrc = "rascunho" | "enviado" | "aprovado";
+export type Orcamento = {
+  id: string;
+  numero: number;
+  clienteId: string;
+  data: string;
+  status: StatusOrc;
+  linhas: LinhaOrc[];
+  pago: boolean;
+  dataPagamento?: string;
+};
+export type Parcela = { vencimento: string; valor: number; paga: boolean };
+export type ContaPagar = {
+  id: string;
+  descricao: string;
+  fornecedorId: string;
+  parcelas: Parcela[];
+};
+export type Funcionario = { id: string; nome: string; custoHora: number };
+export type Imposto = { id: string; nome: string; percentual: number };
+export type Empresa = {
+  nome: string;
+  cnpj: string;
+  telefone: string;
+  email: string;
+  endereco: string;
+  logo: string;
+  margem: number;
+  custoFixoMensal: number;
+};
+
+export type DB = {
+  pessoas: Pessoa[];
+  produtos: Produto[];
+  materiais: Material[];
+  acabamentos: Acabamento[];
+  processos: Processo[];
+  orcamentos: Orcamento[];
+  contas: ContaPagar[];
+  funcionarios: Funcionario[];
+  impostos: Imposto[];
+  empresa: Empresa;
+};
+
+export const uid = () => Math.random().toString(36).slice(2, 10);
+const hoje = () => new Date().toISOString().slice(0, 10);
+const addDias = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+
+function seed(): DB {
+  const P = (id: string, nome: string, icone: string): Produto => ({ id, nome, icone });
+  const produtos = [
+    P("adesivo", "Adesivo", "Sticker"),
+    P("banner", "Banner", "Flag"),
+    P("etiqueta", "Etiqueta", "Tag"),
+    P("placa", "Placa", "RectangleHorizontal"),
+    P("cavalete", "Cavalete", "Triangle"),
+    P("wind", "Wind Banner", "Wind"),
+    P("quadro", "Quadro", "Frame"),
+  ];
+  const vin = ["adesivo", "etiqueta", "placa", "quadro"];
+  const M = (id: string, nome: string, preco: number, produtos: string[], unidade: Unidade = "m2"): Material => ({
+    id, nome, quantidade: 50, preco, unidade, produtos,
+  });
+  const materiais = [
+    M("vbb", "Vinil branco brilho", 35, vin),
+    M("vf", "Vinil fosco", 38, vin),
+    M("vp", "Vinil preto", 40, vin),
+    M("vh", "Vinil holográfico", 70, vin),
+    M("vae", "Vinil aço escovado", 75, vin),
+    M("vm", "Vinil metalizado", 65, vin),
+    M("lona", "Lona 440 brilho", 30, ["banner", "wind", "cavalete"]),
+  ];
+  const vinIds = materiais.filter((m) => m.id !== "lona").map((m) => m.id);
+  const A = (id: string, nome: string, preco: number, modo: Acabamento["modo"], materiais: string[]): Acabamento => ({
+    id, nome, quantidade: 100, preco, modo, materiais,
+  });
+  const acabamentos = [
+    A("mascara", "Máscara de papel", 8, "m2", vinIds),
+    A("estilete", "Corte estilete", 5, "m2", vinIds),
+    A("cplotter", "Corte plotter", 10, "m2", vinIds),
+    A("lamb", "Laminação brilho", 18, "m2", vinIds),
+    A("lamf", "Laminação fosca", 18, "m2", vinIds),
+    A("fita", "Fita dupla face", 4, "un", vinIds),
+    A("canto", "Canto redondo", 2, "un", vinIds),
+    A("madeira", "Madeira", 6, "un", ["lona"]),
+    A("ponteira", "Ponteira", 2, "un", ["lona"]),
+    A("corda", "Corda", 2, "un", ["lona"]),
+    A("refile", "Refile (preço do material)", 0.1, "material", vinIds.concat("lona")),
+  ];
+  const Pr = (id: string, nome: string, preco: number): Processo => ({ id, nome, preco, unidade: "m2" });
+  const processos = [
+    Pr("eco", "Impressão Eco Solvente", 25),
+    Pr("plotter", "Plotter de Recorte", 15),
+    Pr("jato", "Jato de Tinta", 20),
+    Pr("laserpb", "Laser PB", 5),
+    Pr("lasercor", "Laser Colorida", 12),
+    Pr("dobra", "Dobra quente", 10),
+    Pr("digital", "Impressão Digital", 25),
+    Pr("terc", "Terceirização gráfica", 0),
+    Pr("remocao", "Remoção", 20),
+    Pr("instal", "Instalação", 30),
+  ];
+  const pessoas: Pessoa[] = [
+    { id: "c1", tipo: "cliente", pf: false, documento: "12.345.678/0001-90", nome: "Padaria Pão Dourado", contato: "Marcos", telefone: "(11) 98888-1111", email: "contato@paodourado.com", endereco: "Rua das Flores, 120 - São Paulo/SP", observacoes: "Cliente pelo WhatsApp" },
+    { id: "c2", tipo: "cliente", pf: true, documento: "123.456.789-00", nome: "Ana Souza", contato: "Ana", telefone: "(11) 97777-2222", email: "ana@email.com", endereco: "Av. Brasil, 900 - São Paulo/SP", observacoes: "" },
+    { id: "f1", tipo: "fornecedor", pf: false, documento: "98.765.432/0001-10", nome: "Distribuidora Vinil Sul", contato: "Carla", telefone: "(11) 3333-4444", email: "vendas@vinilsul.com", endereco: "Rua Industrial, 50 - Guarulhos/SP", observacoes: "Entrega em 2 dias" },
+  ];
+  const orcamentos: Orcamento[] = [
+    { id: "o1", numero: 1, clienteId: "c1", data: addDias(-6), status: "aprovado", pago: true, dataPagamento: addDias(-2), linhas: [
+      { id: uid(), quant: 1, produtoId: "adesivo", materialId: "vp", processoId: "plotter", acabamentoIds: ["mascara"], altura: 1, largura: 1 },
+      { id: uid(), quant: 1, produtoId: "banner", materialId: "lona", processoId: "digital", acabamentoIds: ["madeira", "ponteira", "corda"], altura: 1, largura: 1 },
+    ] },
+    { id: "o2", numero: 2, clienteId: "c2", data: addDias(-3), status: "aprovado", pago: false, linhas: [
+      { id: uid(), quant: 100, produtoId: "etiqueta", materialId: "vbb", processoId: "eco", acabamentoIds: ["cplotter"], altura: 0.05, largura: 0.05 },
+    ] },
+    { id: "o3", numero: 3, clienteId: "c1", data: hoje(), status: "enviado", pago: false, linhas: [
+      { id: uid(), quant: 2, produtoId: "placa", materialId: "vf", processoId: "eco", acabamentoIds: ["lamf"], altura: 0.6, largura: 0.9 },
+    ] },
+  ];
+  const contas: ContaPagar[] = [
+    { id: "cp1", descricao: "Bobina de vinil", fornecedorId: "f1", parcelas: [
+      { vencimento: addDias(-10), valor: 450, paga: true },
+      { vencimento: addDias(20), valor: 450, paga: false },
+      { vencimento: addDias(50), valor: 450, paga: false },
+    ] },
+    { id: "cp2", descricao: "Aluguel", fornecedorId: "", parcelas: [{ vencimento: addDias(5), valor: 2200, paga: false }] },
+  ];
+  return {
+    pessoas, produtos, materiais, acabamentos, processos, orcamentos, contas,
+    funcionarios: [{ id: "fu1", nome: "João (produção)", custoHora: 18 }],
+    impostos: [{ id: "i1", nome: "Simples Nacional", percentual: 6 }],
+    empresa: {
+      nome: "Minha Gráfica Rápida", cnpj: "00.000.000/0001-00", telefone: "(11) 99999-0000",
+      email: "contato@minhagrafica.com", endereco: "Rua Exemplo, 100 - São Paulo/SP", logo: "", margem: 40, custoFixoMensal: 6000,
+    },
+  };
+}
+
+const KEY = "grafica-db-v1";
+let state: DB | null = null;
+const listeners = new Set<() => void>();
+const serverSnap = seed();
+
+function load(): DB {
+  if (state) return state;
+  try {
+    const raw = localStorage.getItem(KEY);
+    state = raw ? (JSON.parse(raw) as DB) : seed();
+  } catch {
+    state = seed();
+  }
+  return state;
+}
+
+export function update(fn: (d: DB) => DB) {
+  state = fn(load());
+  localStorage.setItem(KEY, JSON.stringify(state));
+  listeners.forEach((l) => l());
+}
+
+export function useDB(): DB {
+  return useSyncExternalStore(
+    (l) => { listeners.add(l); return () => listeners.delete(l); },
+    load,
+    () => serverSnap,
+  );
+}
+
+export function resetDemo() {
+  update(() => seed());
+}
+
+/* ---------- Regras de preço ---------- */
+export function custoLinha(db: DB, l: LinhaOrc): number {
+  const area = (l.altura || 0) * (l.largura || 0);
+  const mat = db.materiais.find((m) => m.id === l.materialId);
+  const proc = db.processos.find((p) => p.id === l.processoId);
+  const precoMat = mat ? (mat.unidade === "m2" ? mat.preco * area : mat.preco) : 0;
+  const precoProc = proc ? (proc.unidade === "m2" ? proc.preco * area : proc.preco) : 0;
+  let acab = 0;
+  for (const id of l.acabamentoIds) {
+    const a = db.acabamentos.find((x) => x.id === id);
+    if (!a) continue;
+    if (a.modo === "m2") acab += a.preco * area;
+    else if (a.modo === "un") acab += a.preco;
+    else acab += a.preco * precoMat; // percentual (fator) do preço do material
+  }
+  return precoMat + precoProc + acab;
+}
+
+export function precoUnit(db: DB, l: LinhaOrc): number {
+  const custo = custoLinha(db, l);
+  const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
+  const comMargem = custo * (1 + db.empresa.margem / 100);
+  return round2(imp < 100 ? comMargem / (1 - imp / 100) : comMargem);
+}
+
+export const subtotal = (db: DB, l: LinhaOrc) => round2(precoUnit(db, l) * (l.quant || 0));
+export const totalOrc = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l), 0));
+export const round2 = (n: number) => Math.round(n * 100) / 100;
+export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const dataBR = (s?: string) => (s ? s.split("-").reverse().join("/") : "");
+
+export function gerarParcelas(total: number, n: number, primeiro: string, intervaloDias = 30): Parcela[] {
+  const base = Math.floor((total / n) * 100) / 100;
+  const out: Parcela[] = [];
+  const d0 = new Date(primeiro + "T12:00:00");
+  for (let i = 0; i < n; i++) {
+    const d = new Date(d0.getTime() + i * intervaloDias * 864e5);
+    const valor = i === n - 1 ? round2(total - base * (n - 1)) : base;
+    out.push({ vencimento: d.toISOString().slice(0, 10), valor, paga: false });
+  }
+  return out;
+}
+
+export async function buscarCNPJ(cnpj: string) {
+  const n = cnpj.replace(/\D/g, "");
+  if (n.length !== 14) throw new Error("CNPJ deve ter 14 dígitos");
+  const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${n}`);
+  if (!r.ok) throw new Error("CNPJ não encontrado");
+  const j = await r.json();
+  return {
+    nome: j.razao_social || j.nome_fantasia || "",
+    telefone: j.ddd_telefone_1 || "",
+    email: j.email || "",
+    endereco: [j.logradouro, j.numero, j.complemento, j.bairro, `${j.municipio}/${j.uf}`, j.cep].filter(Boolean).join(", "),
+    contato: j.nome_fantasia || "",
+  };
+}
