@@ -28,7 +28,7 @@ function Financeiro() {
   const prev = form.total > 0 && form.parcelas > 0 ? gerarParcelas(form.total, form.parcelas, form.primeiro, form.intervalo) : [];
 
   const salvar = () => {
-    if (!form.descricao || form.total <= 0) return toast.error("Preencha descrição e valor");
+    if (!form.descricao || form.total <= 0) { toast.error("Preencha descrição e valor"); return; }
     update((d) => ({ ...d, contas: [...d.contas, { id: uid(), descricao: form.descricao, fornecedorId: form.fornecedorId, parcelas: prev }] }));
     setNova(false);
     toast.success("Conta lançada");

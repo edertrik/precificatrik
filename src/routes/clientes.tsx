@@ -29,7 +29,7 @@ function Clientes() {
   const lista = db.pessoas.filter((p) => (filtro === "todos" || p.tipo === filtro) && match(q, p.nome, p.documento, p.telefone, p.email, p.contato));
 
   const salvar = () => {
-    if (!edit || !edit.nome.trim()) return toast.error("Informe o nome");
+    if (!edit || !edit.nome.trim()) { toast.error("Informe o nome"); return; }
     const p = { ...edit, id: edit.id || uid() };
     update((d) => ({ ...d, pessoas: edit.id ? d.pessoas.map((x) => (x.id === p.id ? p : x)) : [...d.pessoas, p] }));
     setEdit(null);

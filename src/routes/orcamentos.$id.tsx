@@ -148,7 +148,7 @@ function Acabs({ opts, value, onChange }: { opts: { id: string; nome: string }[]
   return (
     <div className="relative">
       <button type="button" className="field min-h-[38px] text-left" onClick={() => setOpen(!open)}>
-        {sel.length === 0 ? <span className="text-muted-foreground">—</span> : sel.length === 1 ? sel[0].nome : sel.map((s, i) => <div key={s.id}>{i + 1}- {s.nome}</div>)}
+        {sel.length === 0 ? <span className="text-muted-foreground">—</span> : sel.length === 1 ? sel[0]?.nome : sel.map((s, i) => <div key={s.id}>{i + 1}- {s.nome}</div>)}
       </button>
       {open && (
         <div className="absolute z-20 mt-1 max-h-56 w-56 overflow-y-auto rounded-md border bg-popover p-2 shadow-lg">
@@ -165,7 +165,7 @@ function Acabs({ opts, value, onChange }: { opts: { id: string; nome: string }[]
   );
 }
 
-function LayoutBtn({ value, onChange }: { value?: string; onChange: (v: string) => void }) {
+function LayoutBtn({ value, onChange }: { value?: string | undefined; onChange: (v: string) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
