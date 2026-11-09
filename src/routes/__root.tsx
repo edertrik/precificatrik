@@ -11,6 +11,7 @@ import {
 import { useEffect, type ReactNode } from "react";
 import { LayoutDashboard, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer } from "lucide-react";
 
+import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -114,6 +115,7 @@ function RootComponent() {
           <main className="mx-auto max-w-7xl p-4 md:p-8"><Outlet /></main>
         </div>
       </div>
+      <Toaster richColors />
     </QueryClientProvider>
   );
 }
