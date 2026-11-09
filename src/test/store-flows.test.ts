@@ -31,13 +31,13 @@ describe("salvar orçamento", () => {
   it("grava o orçamento com suas linhas e total maior que zero", () => {
     const db = snapshot();
     const o: Orcamento = {
-      id: "orcT", numero: 99, clienteId: db.pessoas[0].id, data: "2026-11-09", status: "rascunho", pago: false,
-      linhas: [{ id: "l1", quant: 2, produtoId: db.produtos[0].id, materialId: db.materiais[0].id, processoId: db.processos[0].id, acabamentoIds: [], altura: 1, largura: 1 }],
+      id: "orcT", numero: 99, clienteId: db.pessoas[0]!.id, data: "2026-11-09", status: "rascunho", pago: false,
+      linhas: [{ id: "l1", quant: 2, produtoId: db.produtos[0]!.id, materialId: db.materiais[0]!.id, processoId: db.processos[0]!.id, acabamentoIds: [], altura: 1, largura: 1 }],
     };
     update((d) => ({ ...d, orcamentos: [...d.orcamentos, o] }));
     const gravado = saved().orcamentos.find((x) => x.id === "orcT")!;
     expect(gravado.linhas).toHaveLength(1);
-    expect(gravado.clienteId).toBe(db.pessoas[0].id);
+    expect(gravado.clienteId).toBe(db.pessoas[0]!.id);
     expect(totalOrc(snapshot(), gravado)).toBeGreaterThan(0);
   });
 });
