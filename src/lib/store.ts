@@ -43,7 +43,7 @@ export type LinhaOrc = {
   largura: number;
   layout?: string;
 };
-export type StatusOrc = "rascunho" | "enviado" | "aprovado";
+export type StatusOrc = "rascunho" | "enviado" | "aprovado" | "recusado";
 export type Orcamento = {
   id: string;
   numero: number;
@@ -53,6 +53,9 @@ export type Orcamento = {
   linhas: LinhaOrc[];
   pago: boolean;
   dataPagamento?: string;
+  descricao?: string;
+  linkToken?: string;
+  decisao?: { status: "aprovado" | "recusado"; em: string; nome: string; comentario?: string };
 };
 export type Parcela = { vencimento: string; valor: number; paga: boolean };
 export type ContaPagar = {

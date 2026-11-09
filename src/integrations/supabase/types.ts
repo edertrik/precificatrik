@@ -41,6 +41,36 @@ export type Database = {
         }
         Relationships: []
       }
+      quote_shares: {
+        Row: {
+          comentario: string | null
+          created_at: string
+          decidido_em: string | null
+          decisao: string | null
+          nome_responsavel: string | null
+          snapshot: Json
+          token: string
+        }
+        Insert: {
+          comentario?: string | null
+          created_at?: string
+          decidido_em?: string | null
+          decisao?: string | null
+          nome_responsavel?: string | null
+          snapshot: Json
+          token: string
+        }
+        Update: {
+          comentario?: string | null
+          created_at?: string
+          decidido_em?: string | null
+          decisao?: string | null
+          nome_responsavel?: string | null
+          snapshot?: Json
+          token?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

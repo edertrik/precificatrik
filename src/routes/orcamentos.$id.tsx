@@ -1,11 +1,14 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save } from "lucide-react";
+import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save, Sparkles, Link2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
+import { companyDetails } from "@/lib/company";
+import { gerarDescricao, compartilharOrcamento, verOrcamento } from "@/lib/orcamento-online.functions";
 import { toast } from "sonner";
 import { Field, PageHeader } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { QuotePrint } from "@/components/quote-print";
-import { brl, precoUnit, subtotal, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { brl, dataBR, precoUnit, subtotal, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -39,6 +42,24 @@ function Editor() {
     }
   }, [db, id, orc]);
 
+  const ver = useServerFn(verOrcamento);
+  const gerar = useServerFn(gerarDescricao);
+  const compartilhar = useServerFn(compartilharOrcamento);
+  const [rascunhoIA, setRascunhoIA] = useState("");
+  const [gerando, setGerando] = useState(false);
+  const token = orc?.linkToken;
+  const decidido = !!orc?.decisao;
+  useEffect(() => {
+    if (!token || decidido) return;
+    ver({ data: { token } }).then((r) => {
+      if (!r?.decisao || !r.decididoEm) return;
+      const decisao = { status: r.decisao, em: r.decididoEm, nome: r.nome ?? "", comentario: r.comentario ?? undefined };
+      setOrc((o) => (o ? { ...o, status: r.decisao!, decisao } : o));
+      update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.linkToken === token ? { ...x, status: r.decisao!, decisao } : x)) }));
+      toast.info(`Cliente ${r.decisao === "aprovado" ? "aprovou" : "recusou"} o orçamento`);
+    }).catch(() => undefined);
+  }, [token, decidido, ver]);
+
   if (!orc) return <p className="text-muted-foreground">Carregando...</p>;
 
   const setLinha = (lid: string, patch: Partial<LinhaOrc>) =>
@@ -55,6 +76,39 @@ function Editor() {
     return true;
   };
 
+  const descreverItens = () => orc.linhas.map((l) => `${l.quant}x ${[nomeDe(db.produtos, l.produtoId), nomeDe(db.materiais, l.materialId), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(", ")} ${l.altura}x${l.largura}m`).join("; ");
+
+  const gerarIA = async () => {
+    if (rascunhoIA.trim().length < 3) { toast.error("Descreva o serviço em poucas palavras"); return; }
+    setGerando(true);
+    try {
+      const r = await gerar({ data: { texto: rascunhoIA, contexto: descreverItens().slice(0, 2000) } });
+      if (r.ok) { setOrc((o) => (o ? { ...o, descricao: r.texto } : o)); toast.success("Descrição gerada — revise e salve"); }
+      else toast.error(r.error);
+    } catch { toast.error("Não foi possível gerar a descrição agora."); }
+    finally { setGerando(false); }
+  };
+
+  const linkCliente = async () => {
+    if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
+    const e = companyDetails(db.empresa);
+    const snapshot = {
+      numero: orc.numero, data: dataBR(orc.data), cliente: cliente?.nome ?? "", descricao: orc.descricao ?? "", total: Math.round(total * 100) / 100,
+      empresa: { nome: e.nome, logo: e.logo, linhas: [e.nomeFantasia, ...e.registros, e.endereco, e.contatos].filter(Boolean) },
+      linhas: orc.linhas.map((l) => ({ quant: l.quant, unitario: precoUnit(db, l), subtotal: subtotal(db, l), dimensoes: `${l.altura} × ${l.largura} m`,
+        descricao: [nomeDe(db.produtos, l.produtoId), nomeDe(db.materiais, l.materialId), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(" · ") })),
+    };
+    try {
+      const r = await compartilhar({ data: { token: orc.linkToken, snapshot } });
+      const o = { ...orc, status: orc.status === "rascunho" ? ("enviado" as const) : orc.status, linkToken: r.token };
+      update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.id === o.id ? o : x)) }));
+      setOrc(o);
+      const url = `${window.location.origin}/aprovar/${r.token}`;
+      await navigator.clipboard.writeText(url).catch(() => undefined);
+      toast.success("Link copiado! Envie ao cliente para aprovar online.");
+    } catch { toast.error("Não foi possível gerar o link."); }
+  };
+
   const whatsapp = () => {
     if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
     const txt = `*${db.empresa.nome}* - Orçamento #${orc.numero}\n` + orc.linhas.map((l, i) =>
@@ -67,16 +121,33 @@ function Editor() {
     <div>
       <PageHeader title={`Orçamento #${orc.numero}`} sub={`Status: ${orc.status}`}>
         <button className="btn btn-ghost" onClick={() => salvar() && toast.success("Orçamento salvo")}><Save size={16} />Salvar</button>
+        <button className="btn btn-ghost" onClick={linkCliente}><Link2 size={16} />Link de aprovação</button>
         <button className="btn btn-ghost" onClick={whatsapp}><MessageCircle size={16} />WhatsApp</button>
         <Button variant="secondary" onClick={async () => {
           if (!salvar()) return;
           await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>(".quote-print img")).map((img) => img.decode().catch(() => undefined)));
           window.print();
         }}><Printer size={16} />PDF</Button>
-        {orc.status !== "aprovado" && <button className="btn btn-primary" onClick={() => salvar("aprovado") && toast.success("Aprovado! Virou pedido em contas a receber")}><CheckCircle2 size={16} />Aprovar</button>}
+        {orc.status !== "aprovado" && !orc.decisao && <button className="btn btn-primary" onClick={() => salvar("aprovado") && toast.success("Aprovado! Virou pedido em contas a receber")}><CheckCircle2 size={16} />Aprovar</button>}
       </PageHeader>
 
       <QuotePrint db={db} orc={orc} />
+
+      {orc.decisao && <div className={`card-glow no-print mb-4 p-4 ${orc.decisao.status === "aprovado" ? "border-primary" : "border-destructive"}`}>
+        <strong>{orc.decisao.status === "aprovado" ? "Aprovado" : "Recusado"} pelo cliente</strong> em {new Date(orc.decisao.em).toLocaleString("pt-BR")} por {orc.decisao.nome}
+        {orc.decisao.comentario && <p className="mt-1 text-sm text-muted-foreground">“{orc.decisao.comentario}”</p>}
+      </div>}
+      {orc.linkToken && !orc.decisao && <p className="no-print mb-4 text-sm text-muted-foreground">Link de aprovação: <a className="underline" href={`/aprovar/${orc.linkToken}`} target="_blank" rel="noreferrer">/aprovar/{orc.linkToken.slice(0, 8)}…</a> — aguardando resposta do cliente.</p>}
+
+      <div className="card-glow no-print mb-4 grid gap-3 p-4">
+        <Field label="Descreva o serviço com suas palavras">
+          <textarea className="field min-h-[70px]" placeholder="Ex.: adesivo para vitrine da padaria, instalação no sábado, cores da marca" value={rascunhoIA} onChange={(e) => setRascunhoIA(e.target.value)} />
+        </Field>
+        <div><Button variant="secondary" disabled={gerando} onClick={gerarIA}><Sparkles size={16} />{gerando ? "Gerando..." : "Gerar descrição com IA"}</Button></div>
+        <Field label="Descrição que vai no orçamento">
+          <textarea className="field min-h-[110px]" value={orc.descricao ?? ""} onChange={(e) => setOrc({ ...orc, descricao: e.target.value })} />
+        </Field>
+      </div>
 
       <div className="card-glow no-print mb-4 grid gap-3 p-4 sm:grid-cols-3">
         <Field label="Cliente" className="sm:col-span-2">

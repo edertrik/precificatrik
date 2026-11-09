@@ -8,6 +8,13 @@
       "when": 1794259244201,
       "tag": "0000_create_contact_submissions",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1794261758436,
+      "tag": "0001_quote_shares",
+      "breakpoints": true
     }
   ]
 }

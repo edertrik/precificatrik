@@ -22,6 +22,7 @@ export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
       {customer.endereco && <p>{customer.endereco}</p>}
       <p>{[customer.contato, customer.telefone, customer.email].filter(Boolean).join(" · ")}</p>
     </section>}
+    {orc.descricao && <section className="quote-customer"><h2>Descrição do serviço</h2><p style={{ whiteSpace: "pre-line" }}>{orc.descricao}</p></section>}
     <table><thead><tr><th>Item</th><th>Qtd.</th><th>Descrição</th><th>Dimensões (m)</th><th>Unitário</th><th>Subtotal</th></tr></thead>
       <tbody>{orc.linhas.map((l, i) => <tr key={l.id}><td>{i + 1}</td><td>{l.quant}</td><td>
         <strong>{name(db.produtos, l.produtoId)}</strong><p>{name(db.materiais, l.materialId)}</p><p>{name(db.processos, l.processoId)}</p>

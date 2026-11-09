@@ -35,7 +35,7 @@ function Lista() {
         <div className="mb-3 flex flex-wrap gap-2">
           <Search value={q} onChange={setQ} placeholder="Buscar número ou cliente" />
           <select className="field w-auto" value={st} onChange={(e) => setSt(e.target.value)}>
-            <option value="todos">Todos</option><option value="rascunho">Rascunho</option><option value="enviado">Enviado</option><option value="aprovado">Aprovado</option>
+            <option value="todos">Todos</option><option value="rascunho">Rascunho</option><option value="enviado">Enviado</option><option value="aprovado">Aprovado</option><option value="recusado">Recusado</option>
           </select>
         </div>
         <table className="tbl">
@@ -45,7 +45,7 @@ function Lista() {
               <tr key={o.id}>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
                 <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
-                <td><Badge tone={o.status === "aprovado" ? "success" : o.status === "enviado" ? "primary" : "muted"}>{o.status}</Badge></td>
+                <td><Badge tone={o.status === "aprovado" ? "success" : o.status === "enviado" ? "primary" : o.status === "recusado" ? "danger" : "muted"}>{o.status}</Badge></td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
                 <td className="text-right"><button className="btn btn-danger px-2" aria-label="Excluir" onClick={() => confirm("Excluir orçamento?") && update((d) => ({ ...d, orcamentos: d.orcamentos.filter((x) => x.id !== o.id) }))}><Trash2 size={14} /></button></td>
               </tr>
