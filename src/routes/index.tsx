@@ -10,6 +10,8 @@ export const Route = createFileRoute("/")({
       { name: "description", content: "Resumo de pedidos, contas a pagar e ponto de equilíbrio da gráfica." },
       { property: "og:title", content: "Painel — Gestão Gráfica" },
       { property: "og:description", content: "Resumo de pedidos, contas a pagar e ponto de equilíbrio." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Painel,

@@ -31,3 +31,6 @@ use the editor.
 
 ## Project rules
 - App data lives in a browser-local store (src/lib/store.ts) for v1; why: no login requested yet, move to Lovable Cloud when multi-device/users are needed.
+- Company identity and theme preferences use the existing local store with optional additive fields; why: preserve existing browser data without introducing account requirements.
+- Budget PDFs render through a dedicated print-only document and shared company-details formatter; why: editable controls and interface themes must not clip or obscure printed business details.
+- Theme palettes are semantic CSS token overrides applied after hydration; why: keep every screen consistent without server/browser markup mismatches.

@@ -10,8 +10,10 @@ export const Route = createFileRoute("/itens")({
     meta: [
       { title: "Itens — Gestão Gráfica" },
       { name: "description", content: "Produtos, materiais, acabamentos e processos da gráfica." },
-      { property: "og:title", content: "Cadastro de itens" },
+      { property: "og:title", content: "Cadastro de itens — Gestão Gráfica" },
       { property: "og:description", content: "Produtos, materiais, acabamentos e processos." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Itens,

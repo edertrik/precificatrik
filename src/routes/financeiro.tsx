@@ -10,8 +10,10 @@ export const Route = createFileRoute("/financeiro")({
     meta: [
       { title: "Financeiro — Gestão Gráfica" },
       { name: "description", content: "Pedidos pagos e contas a pagar com parcelamento." },
-      { property: "og:title", content: "Financeiro" },
+      { property: "og:title", content: "Financeiro — Gestão Gráfica" },
       { property: "og:description", content: "Recebimentos e contas a pagar parceladas." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Financeiro,

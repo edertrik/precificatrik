@@ -3,15 +3,19 @@ import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save } from "lucide-react";
 import { toast } from "sonner";
 import { Field, PageHeader } from "@/components/kit";
-import { brl, dataBR, precoUnit, subtotal, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { Button } from "@/components/ui/button";
+import { QuotePrint } from "@/components/quote-print";
+import { brl, precoUnit, subtotal, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
     meta: [
       { title: "Orçamento — Gestão Gráfica" },
       { name: "description", content: "Editor de orçamento com produto, material, processo e acabamento." },
-      { property: "og:title", content: "Editor de orçamento" },
+      { property: "og:title", content: "Editor de orçamento — Gestão Gráfica" },
       { property: "og:description", content: "Monte orçamentos linha a linha." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Editor,
@@ -64,21 +68,17 @@ function Editor() {
       <PageHeader title={`Orçamento #${orc.numero}`} sub={`Status: ${orc.status}`}>
         <button className="btn btn-ghost" onClick={() => salvar() && toast.success("Orçamento salvo")}><Save size={16} />Salvar</button>
         <button className="btn btn-ghost" onClick={whatsapp}><MessageCircle size={16} />WhatsApp</button>
-        <button className="btn btn-ghost" onClick={() => window.print()}><Printer size={16} />PDF</button>
+        <Button variant="secondary" onClick={async () => {
+          if (!salvar()) return;
+          await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>(".quote-print img")).map((img) => img.decode().catch(() => undefined)));
+          window.print();
+        }}><Printer size={16} />PDF</Button>
         {orc.status !== "aprovado" && <button className="btn btn-primary" onClick={() => salvar("aprovado") && toast.success("Aprovado! Virou pedido em contas a receber")}><CheckCircle2 size={16} />Aprovar</button>}
       </PageHeader>
 
-      {/* Cabeçalho para impressão */}
-      <div className="mb-6 hidden items-center gap-4 border-b pb-4 print:flex">
-        {db.empresa.logo && <img src={db.empresa.logo} alt="Logo" className="h-16 object-contain" />}
-        <div className="text-sm">
-          <div className="text-lg font-bold">{db.empresa.nome}</div>
-          <div>{db.empresa.cnpj} · {db.empresa.telefone} · {db.empresa.email}</div><div>{db.empresa.endereco}</div>
-        </div>
-        <div className="ml-auto text-right text-sm"><div className="font-bold">Orçamento #{orc.numero}</div><div>{dataBR(orc.data)}</div></div>
-      </div>
+      <QuotePrint db={db} orc={orc} />
 
-      <div className="card-glow mb-4 grid gap-3 p-4 sm:grid-cols-3">
+      <div className="card-glow no-print mb-4 grid gap-3 p-4 sm:grid-cols-3">
         <Field label="Cliente" className="sm:col-span-2">
           <select className="field" value={orc.clienteId} onChange={(e) => setOrc({ ...orc, clienteId: e.target.value })}>
             <option value="">Selecione...</option>
@@ -88,7 +88,7 @@ function Editor() {
         <Field label="Data"><input type="date" className="field" value={orc.data} onChange={(e) => setOrc({ ...orc, data: e.target.value })} /></Field>
       </div>
 
-      <div className="card-glow overflow-x-auto p-4">
+      <div className="card-glow no-print overflow-x-auto p-4">
         <table className="w-full min-w-[1100px] text-sm">
           <thead>
             <tr className="text-left text-xs font-semibold text-muted-foreground">

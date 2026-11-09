@@ -9,8 +9,10 @@ export const Route = createFileRoute("/pedidos")({
     meta: [
       { title: "Pedidos aprovados — Gestão Gráfica" },
       { name: "description", content: "Pedidos aprovados em contas a receber até a confirmação do pagamento." },
-      { property: "og:title", content: "Pedidos aprovados" },
+      { property: "og:title", content: "Pedidos aprovados — Gestão Gráfica" },
       { property: "og:description", content: "Contas a receber da gráfica." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Pedidos,

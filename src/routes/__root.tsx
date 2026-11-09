@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import { LayoutDashboard, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer, MessageCircle } from "lucide-react";
 
 import { Toaster } from "@/components/ui/sonner";
+import { ThemeSync } from "@/components/theme-sync";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 
@@ -90,6 +91,7 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeSync />
       <div className="flex min-h-screen">
         <aside className="sidebar-bg no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col p-4 md:flex">
           <div className="mb-8 flex items-center gap-2 px-2">

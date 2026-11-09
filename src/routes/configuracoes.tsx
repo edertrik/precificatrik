@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { themes, normalizeTheme } from "@/lib/themes";
 import { Field, PageHeader } from "@/components/kit";
 import { resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
 
@@ -9,8 +11,10 @@ export const Route = createFileRoute("/configuracoes")({
     meta: [
       { title: "Configurações — Gestão Gráfica" },
       { name: "description", content: "Dados da empresa, funcionários, impostos e margem de lucro." },
-      { property: "og:title", content: "Configurações" },
+      { property: "og:title", content: "Configurações — Gestão Gráfica" },
       { property: "og:description", content: "Empresa, funcionários, impostos e margem." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Config,
@@ -23,26 +27,64 @@ function Config() {
   return (
     <div>
       <PageHeader title="Configurações" sub="Alterações são salvas automaticamente">
-        <button className="btn btn-ghost" onClick={() => confirm("Restaurar dados de demonstração? Isso apaga seus dados.") && (resetDemo(), toast.success("Dados restaurados"))}>Restaurar demonstração</button>
+        <Button className="btn btn-ghost" onClick={() => confirm("Restaurar dados de demonstração? Isso apaga seus dados.") && (resetDemo(), toast.success("Dados restaurados"))}>Restaurar demonstração</Button>
       </PageHeader>
+      <section className="mb-8 border-b pb-6">
+        <h2 className="mb-3 font-semibold">Cores do ambiente</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {themes.map((t) => <Button key={t.id} variant="outline" aria-pressed={normalizeTheme(db.tema) === t.id} onClick={() => update((d) => ({ ...d, tema: t.id }))} className={`theme-option theme-swatch-${t.id} h-auto min-w-0 flex-col items-stretch gap-2 p-3 text-left whitespace-normal`}>
+            <span className="theme-preview" aria-hidden="true"><span /><span /><span /></span>
+            <span className="flex items-center justify-between gap-1"><span>{t.name}</span>{normalizeTheme(db.tema) === t.id && <Check size={14} />}</span>
+            <span className="text-xs font-normal text-muted-foreground">{t.description}</span>
+          </Button>)}
+        </div>
+      </section>
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="card-glow grid grid-cols-2 gap-3 p-5">
-          <h2 className="col-span-2 font-semibold">Empresa</h2>
-          <Field label="Nome" className="col-span-2"><input className="field" value={e.nome} onChange={(x) => setE("nome", x.target.value)} /></Field>
+        <section className="grid grid-cols-1 content-start gap-3 sm:grid-cols-2">
+          <h2 className="font-semibold sm:col-span-2">Empresa</h2>
+          <Field label="Razão social" className="sm:col-span-2"><input className="field" value={e.nome} onChange={(x) => setE("nome", x.target.value)} /></Field>
+          <Field label="Nome fantasia" className="sm:col-span-2"><input className="field" value={e.nomeFantasia ?? ""} onChange={(x) => setE("nomeFantasia", x.target.value)} /></Field>
           <Field label="CNPJ"><input className="field" value={e.cnpj} onChange={(x) => setE("cnpj", x.target.value)} /></Field>
-          <Field label="Telefone"><input className="field" value={e.telefone} onChange={(x) => setE("telefone", x.target.value)} /></Field>
-          <Field label="E-mail" className="col-span-2"><input className="field" value={e.email} onChange={(x) => setE("email", x.target.value)} /></Field>
-          <Field label="Endereço" className="col-span-2"><input className="field" value={e.endereco} onChange={(x) => setE("endereco", x.target.value)} /></Field>
-          <Field label="Logo (usada no topo dos PDFs)" className="col-span-2">
-            <div className="flex items-center gap-3">
-              {e.logo && <img src={e.logo} alt="Logo" className="h-12 rounded border object-contain" />}
-              <input type="file" accept="image/*" className="text-sm" onChange={(x) => {
+          <Field label="Inscrição estadual"><input className="field" value={e.inscricaoEstadual ?? ""} onChange={(x) => setE("inscricaoEstadual", x.target.value)} /></Field>
+          <Field label="Inscrição municipal"><input className="field" value={e.inscricaoMunicipal ?? ""} onChange={(x) => setE("inscricaoMunicipal", x.target.value)} /></Field>
+          <Field label="Telefone"><input className="field" type="tel" value={e.telefone} onChange={(x) => setE("telefone", x.target.value)} /></Field>
+          <Field label="E-mail"><input className="field" type="email" value={e.email} onChange={(x) => setE("email", x.target.value)} /></Field>
+          <Field label="Site"><input className="field" value={e.site ?? ""} onChange={(x) => setE("site", x.target.value)} /></Field>
+          <h3 className="mt-3 font-semibold sm:col-span-2">Endereço</h3>
+          <Field label="CEP"><input className="field" value={e.cep ?? ""} onChange={(x) => setE("cep", x.target.value)} /></Field>
+          <Field label="Logradouro"><input className="field" value={e.logradouro ?? ""} onChange={(x) => setE("logradouro", x.target.value)} /></Field>
+          <Field label="Número"><input className="field" value={e.numero ?? ""} onChange={(x) => setE("numero", x.target.value)} /></Field>
+          <Field label="Complemento"><input className="field" value={e.complemento ?? ""} onChange={(x) => setE("complemento", x.target.value)} /></Field>
+          <Field label="Bairro"><input className="field" value={e.bairro ?? ""} onChange={(x) => setE("bairro", x.target.value)} /></Field>
+          <Field label="Cidade"><input className="field" value={e.cidade ?? ""} onChange={(x) => setE("cidade", x.target.value)} /></Field>
+          <Field label="UF"><select className="field" value={e.uf ?? ""} onChange={(x) => setE("uf", x.target.value)}><option value="">Selecione...</option>{["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"].map((uf) => <option key={uf}>{uf}</option>)}</select></Field>
+          <Field label="Endereço anterior" className="sm:col-span-2"><input className="field" value={e.endereco} onChange={(x) => setE("endereco", x.target.value)} /></Field>
+          <Field label="Logo da empresa" className="sm:col-span-2">
+            <div className="flex flex-wrap items-center gap-3">
+              {e.logo && <img src={e.logo} alt="Logo da empresa" className="h-20 w-32 rounded border bg-card object-contain" />}
+              <input type="file" accept="image/png,image/jpeg,image/webp" className="min-w-0 max-w-full text-sm" onChange={(x) => {
                 const f = x.target.files?.[0]; if (!f) return;
-                const r = new FileReader(); r.onload = () => setE("logo", String(r.result)); r.readAsDataURL(f);
+                if (!["image/png", "image/jpeg", "image/webp"].includes(f.type)) { toast.error("Escolha uma imagem PNG, JPG ou WebP"); return; }
+                const r = new FileReader();
+                r.onerror = () => toast.error("Não foi possível ler a imagem");
+                r.onload = () => {
+                  const image = new Image();
+                  image.onerror = () => toast.error("Imagem inválida");
+                  image.onload = () => {
+                    const scale = Math.min(1, 800 / Math.max(image.width, image.height));
+                    const canvas = document.createElement("canvas");
+                    canvas.width = Math.max(1, Math.round(image.width * scale)); canvas.height = Math.max(1, Math.round(image.height * scale));
+                    const ctx = canvas.getContext("2d"); if (!ctx) return;
+                    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+                    try { setE("logo", canvas.toDataURL("image/png")); } catch { toast.error("Não há espaço para salvar a logo neste navegador"); }
+                  };
+                  image.src = String(r.result);
+                }; r.readAsDataURL(f);
               }} />
+              {e.logo && <Button variant="ghost" size="icon" aria-label="Remover logo" onClick={() => setE("logo", "")}><Trash2 /></Button>}
             </div>
           </Field>
-        </div>
+        </section>
         <div className="space-y-4">
           <div className="card-glow grid grid-cols-2 gap-3 p-5">
             <h2 className="col-span-2 font-semibold">Precificação</h2>
@@ -70,13 +112,13 @@ function Lista({ titulo, rotulo, itens, onAdd, onChange, onDel }: {
   return (
     <div className="card-glow p-5">
       <div className="mb-2 flex items-center justify-between"><h2 className="font-semibold">{titulo}</h2>
-        <button className="btn btn-ghost py-1 text-xs" onClick={onAdd}><Plus size={14} />Adicionar</button></div>
+        <Button className="btn btn-ghost py-1 text-xs" onClick={onAdd}><Plus size={14} />Adicionar</Button></div>
       {itens.map((i) => (
         <div key={i.id} className="mb-2 flex items-center gap-2">
           <input className="field" value={i.nome} onChange={(x) => onChange(i.id, x.target.value, i.valor)} />
           <input className="field w-28" type="number" value={i.valor} onChange={(x) => onChange(i.id, i.nome, +x.target.value)} />
           <span className="w-16 text-xs text-muted-foreground">{rotulo}</span>
-          <button className="btn btn-danger px-2" aria-label="Excluir" onClick={() => onDel(i.id)}><Trash2 size={14} /></button>
+          <Button className="btn btn-danger px-2" aria-label="Excluir" onClick={() => onDel(i.id)}><Trash2 size={14} /></Button>
         </div>
       ))}
     </div>

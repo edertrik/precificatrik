@@ -10,8 +10,10 @@ export const Route = createFileRoute("/clientes")({
     meta: [
       { title: "Clientes e fornecedores — Gestão Gráfica" },
       { name: "description", content: "Cadastro de clientes e fornecedores com busca automática por CNPJ." },
-      { property: "og:title", content: "Clientes e fornecedores" },
+      { property: "og:title", content: "Clientes e fornecedores — Gestão Gráfica" },
       { property: "og:description", content: "Cadastro com preenchimento automático por CNPJ." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Clientes,

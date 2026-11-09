@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { normalizeTheme, type ThemeId } from "./themes";
 
 export type Unidade = "m2" | "un";
 export type Pessoa = {
@@ -64,6 +65,17 @@ export type Funcionario = { id: string; nome: string; custoHora: number };
 export type Imposto = { id: string; nome: string; percentual: number };
 export type Empresa = {
   nome: string;
+  nomeFantasia?: string;
+  inscricaoEstadual?: string;
+  inscricaoMunicipal?: string;
+  logradouro?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  cidade?: string;
+  uf?: string;
+  cep?: string;
+  site?: string;
   cnpj: string;
   telefone: string;
   email: string;
@@ -84,6 +96,7 @@ export type DB = {
   funcionarios: Funcionario[];
   impostos: Imposto[];
   empresa: Empresa;
+  tema?: ThemeId;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -170,6 +183,7 @@ function seed(): DB {
     { id: "cp2", descricao: "Aluguel", fornecedorId: "", parcelas: [{ vencimento: addDias(5), valor: 2200, paga: false }] },
   ];
   return {
+    tema: "azul",
     pessoas, produtos, materiais, acabamentos, processos, orcamentos, contas,
     funcionarios: [{ id: "fu1", nome: "João (produção)", custoHora: 18 }],
     impostos: [{ id: "i1", nome: "Simples Nacional", percentual: 6 }],
@@ -189,7 +203,8 @@ function load(): DB {
   if (state) return state;
   try {
     const raw = localStorage.getItem(KEY);
-    state = raw ? (JSON.parse(raw) as DB) : seed();
+    const parsed = raw ? (JSON.parse(raw) as DB) : seed();
+    state = { ...parsed, tema: normalizeTheme(parsed.tema) };
   } catch {
     state = seed();
   }

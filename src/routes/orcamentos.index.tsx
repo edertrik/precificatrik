@@ -9,8 +9,10 @@ export const Route = createFileRoute("/orcamentos/")({
     meta: [
       { title: "Orçamentos — Gestão Gráfica" },
       { name: "description", content: "Crie e acompanhe orçamentos de comunicação visual." },
-      { property: "og:title", content: "Orçamentos" },
+      { property: "og:title", content: "Orçamentos — Gestão Gráfica" },
       { property: "og:description", content: "Gerador de orçamentos para gráfica rápida." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: Lista,
