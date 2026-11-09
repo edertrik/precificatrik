@@ -15,6 +15,6 @@ export const enviarContato = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.from("contact_submissions").insert({
       nome: data.nome, contato: data.contato, empresa: data.empresa || null, mensagem: data.mensagem,
     });
-    if (error) throw new Error("Não foi possível enviar. Tente pelo WhatsApp.");
+    if (error) throw new Error("Não foi possível enviar. Tente novamente.");
     return { ok: true };
   });

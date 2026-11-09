@@ -1,19 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { MessageCircle } from "lucide-react";
 import { Field, PageHeader } from "@/components/kit";
 import { contatoSchema, enviarContato } from "@/lib/contato.functions";
-
-const WHATS = "5547984041001";
 
 export const Route = createFileRoute("/contato")({
   head: () => ({
     meta: [
       { title: "Fale comigo — Gestão Gráfica" },
-      { name: "description", content: "Interessado no sistema de orçamentos para gráficas? Fale pelo WhatsApp ou envie uma mensagem." },
+      { name: "description", content: "Interessado no sistema de orçamentos para gráficas? Envie uma mensagem." },
       { property: "og:title", content: "Fale comigo — Gestão Gráfica" },
-      { property: "og:description", content: "Contato pelo WhatsApp ou formulário." },
+      { property: "og:description", content: "Formulário de contato." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -39,12 +36,8 @@ function Contato() {
   return (
     <div className="max-w-xl">
       <PageHeader title="Fale comigo" sub="Quer usar este sistema na sua gráfica? Entre em contato." />
-      <a className="btn btn-primary mb-6" target="_blank" rel="noreferrer"
-        href={`https://wa.me/${WHATS}?text=${encodeURIComponent("Olá! Vi o sistema Gestão Gráfica e quero saber mais.")}`}>
-        <MessageCircle size={16} />Conversar no WhatsApp (47) 98404-1001
-      </a>
       <div className="card-glow grid gap-3 p-5">
-        <h2 className="font-semibold">Ou deixe uma mensagem</h2>
+        <h2 className="font-semibold">Deixe uma mensagem</h2>
         {ok && <p className="text-sm">Mensagem enviada! Retorno o contato em breve.</p>}
         <Field label="Nome"><input className="field" maxLength={100} value={f.nome} onChange={(e) => set("nome", e.target.value)} /></Field>
         <Field label="WhatsApp ou e-mail"><input className="field" maxLength={150} value={f.contato} onChange={(e) => set("contato", e.target.value)} /></Field>
