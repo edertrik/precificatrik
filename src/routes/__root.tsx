@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
+  useRouterState,
   Link,
   createRootRouteWithContext,
   useRouter,
@@ -89,6 +90,13 @@ const nav = [
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const publico = useRouterState({ select: (r) => r.location.pathname.startsWith("/aprovar/") });
+  if (publico) return (
+    <QueryClientProvider client={queryClient}>
+      <main className="mx-auto max-w-7xl p-4 md:p-8"><Outlet /></main>
+      <Toaster richColors />
+    </QueryClientProvider>
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeSync />

@@ -55,7 +55,7 @@ export type Orcamento = {
   dataPagamento?: string;
   descricao?: string;
   linkToken?: string;
-  decisao?: { status: "aprovado" | "recusado"; em: string; nome: string; comentario?: string };
+  decisao?: { status: "aprovado" | "recusado"; em: string; nome: string; comentario?: string | undefined };
 };
 export type Parcela = { vencimento: string; valor: number; paga: boolean };
 export type ContaPagar = {

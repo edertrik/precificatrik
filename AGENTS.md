@@ -34,3 +34,4 @@ use the editor.
 - Company identity and theme preferences use the existing local store with optional additive fields; why: preserve existing browser data without introducing account requirements.
 - Budget PDFs render through a dedicated print-only document and shared company-details formatter; why: editable controls and interface themes must not clip or obscure printed business details.
 - Theme palettes are semantic CSS token overrides applied after hydration; why: keep every screen consistent without server/browser markup mismatches.
+- Online quote approval publishes a price snapshot to the backend under an unguessable token (/aprovar/$token); why: quotes stay browser-local but customers need a shared, tamper-free view and one-time decision.

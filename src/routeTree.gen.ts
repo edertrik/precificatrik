@@ -16,6 +16,7 @@ import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as ItensRouteImport } from './routes/itens'
 import { Route as PedidosRouteImport } from './routes/pedidos'
+import { Route as AprovarTokenRouteImport } from './routes/aprovar.$token'
 import { Route as OrcamentosIndexRouteImport } from './routes/orcamentos.index'
 import { Route as OrcamentosIdRouteImport } from './routes/orcamentos.$id'
 
@@ -54,6 +55,11 @@ const PedidosRoute = PedidosRouteImport.update({
   path: '/pedidos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AprovarTokenRoute = AprovarTokenRouteImport.update({
+  id: '/aprovar/$token',
+  path: '/aprovar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrcamentosIndexRoute = OrcamentosIndexRouteImport.update({
   id: '/orcamentos/',
   path: '/orcamentos/',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/financeiro': typeof FinanceiroRoute
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
+  '/aprovar/$token': typeof AprovarTokenRoute
   '/orcamentos/$id': typeof OrcamentosIdRoute
   '/orcamentos/': typeof OrcamentosIndexRoute
 }
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/financeiro': typeof FinanceiroRoute
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
+  '/aprovar/$token': typeof AprovarTokenRoute
   '/orcamentos/$id': typeof OrcamentosIdRoute
   '/orcamentos': typeof OrcamentosIndexRoute
 }
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/financeiro': typeof FinanceiroRoute
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
+  '/aprovar/$token': typeof AprovarTokenRoute
   '/orcamentos/$id': typeof OrcamentosIdRoute
   '/orcamentos/': typeof OrcamentosIndexRoute
 }
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/itens'
     | '/pedidos'
+    | '/aprovar/$token'
     | '/orcamentos/$id'
     | '/orcamentos/'
   fileRoutesByTo: FileRoutesByTo
@@ -120,6 +130,7 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/itens'
     | '/pedidos'
+    | '/aprovar/$token'
     | '/orcamentos/$id'
     | '/orcamentos'
   id:
@@ -131,6 +142,7 @@ export interface FileRouteTypes {
     | '/financeiro'
     | '/itens'
     | '/pedidos'
+    | '/aprovar/$token'
     | '/orcamentos/$id'
     | '/orcamentos/'
   fileRoutesById: FileRoutesById
@@ -143,6 +155,7 @@ export interface RootRouteChildren {
   FinanceiroRoute: typeof FinanceiroRoute
   ItensRoute: typeof ItensRoute
   PedidosRoute: typeof PedidosRoute
+  AprovarTokenRoute: typeof AprovarTokenRoute
   OrcamentosIdRoute: typeof OrcamentosIdRoute
   OrcamentosIndexRoute: typeof OrcamentosIndexRoute
 }
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PedidosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/aprovar/$token': {
+      id: '/aprovar/$token'
+      path: '/aprovar/$token'
+      fullPath: '/aprovar/$token'
+      preLoaderRoute: typeof AprovarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/orcamentos/': {
       id: '/orcamentos/'
       path: '/orcamentos'
@@ -223,6 +243,7 @@ const rootRouteChildren: RootRouteChildren = {
   FinanceiroRoute: FinanceiroRoute,
   ItensRoute: ItensRoute,
   PedidosRoute: PedidosRoute,
+  AprovarTokenRoute: AprovarTokenRoute,
   OrcamentosIdRoute: OrcamentosIdRoute,
   OrcamentosIndexRoute: OrcamentosIndexRoute,
 }
