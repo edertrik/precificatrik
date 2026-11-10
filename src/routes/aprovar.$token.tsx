@@ -63,6 +63,7 @@ function Aprovar() {
           <thead><tr className="text-left text-xs text-muted-foreground"><th className="p-1">Qtd.</th><th className="p-1">Descrição</th><th className="p-1">Dimensões</th><th className="p-1 text-right">Unitário</th><th className="p-1 text-right">Subtotal</th></tr></thead>
           <tbody>{s.linhas.map((l, i) => <tr key={i} className="border-t"><td className="p-1">{l.quant}</td><td className="p-1">{l.descricao}</td><td className="p-1">{l.dimensoes}</td><td className="p-1 text-right">{brl(l.unitario)}</td><td className="p-1 text-right">{brl(l.subtotal)}</td></tr>)}</tbody>
         </table></div>
+        {s.extras?.map((x) => <p key={x} className="mt-2 text-right text-sm">{x}</p>)}
         <p className="mt-4 text-right font-display text-2xl font-bold text-primary">Total: {brl(s.total)}</p>
       </section>
       {d.decisao ? (

@@ -55,8 +55,14 @@ export type Orcamento = {
   dataPagamento?: string;
   descricao?: string;
   linkToken?: string;
+  pagamento?: { forma: FormaPagamento | ""; parcelas?: number; entrada: number };
+  entrega?: { tipo: TipoEntrega | ""; valor: number };
   decisao?: { status: "aprovado" | "recusado"; em: string; nome: string; comentario?: string | undefined };
 };
+export const FORMAS_PAGAMENTO = ["Dinheiro", "Pix", "Cartão de crédito", "Cartão de débito", "Depósito", "Permuta", "Cheque", "Boleto à vista", "Boleto parcelado"] as const;
+export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
+export const TIPOS_ENTREGA = ["Retirada balcão", "Entrega motoboy", "Correios", "Transportadora", "Instalação Trik"] as const;
+export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 export type Parcela = { vencimento: string; valor: number; paga: boolean };
 export type ContaPagar = {
   id: string;
@@ -258,7 +264,11 @@ export function precoUnit(db: DB, l: LinhaOrc): number {
 }
 
 export const subtotal = (db: DB, l: LinhaOrc) => round2(precoUnit(db, l) * (l.quant || 0));
-export const totalOrc = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l), 0));
+export const totalItens = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l), 0));
+/** Total do orçamento = itens + valor da entrega. */
+export const totalOrc = (db: DB, o: Orcamento) => round2(totalItens(db, o) + (o.entrega?.valor || 0));
+/** Saldo a pagar = total - valor de entrada (nunca negativo). */
+export const saldoOrc = (db: DB, o: Orcamento) => round2(Math.max(0, totalOrc(db, o) - (o.pagamento?.entrada || 0)));
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const dataBR = (s?: string) => (s ? s.split("-").reverse().join("/") : "");

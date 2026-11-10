@@ -67,3 +67,11 @@ describe("consultar CNPJ", () => {
     await expect(buscarCNPJ("00000000000000")).rejects.toThrow("CNPJ não encontrado");
   });
 });
+
+import { totalOrc as _t, saldoOrc as _s, type DB as _DB, type Orcamento as _O } from "@/lib/store";
+describe("entrega e entrada", () => {
+  const db = { materiais: [], processos: [], acabamentos: [], impostos: [], empresa: { margem: 0 } } as unknown as _DB;
+  const o = { linhas: [], entrega: { tipo: "Entrega motoboy", valor: 25 }, pagamento: { forma: "Pix", entrada: 10 } } as unknown as _O;
+  it("soma o valor da entrega ao total", () => expect(_t(db, o)).toBe(25));
+  it("desconta a entrada do total no saldo", () => expect(_s(db, o)).toBe(15));
+});

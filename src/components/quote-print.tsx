@@ -1,5 +1,5 @@
 import { companyDetails } from "@/lib/company";
-import { brl, dataBR, precoUnit, subtotal, totalOrc, type DB, type Orcamento } from "@/lib/store";
+import { brl, dataBR, precoUnit, saldoOrc, subtotal, totalOrc, type DB, type Orcamento } from "@/lib/store";
 
 export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
   const e = companyDetails(db.empresa);
@@ -29,7 +29,10 @@ export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
         {l.acabamentoIds.length > 0 && <p>{l.acabamentoIds.map((a) => name(db.acabamentos, a)).join(", ")}</p>}
       </td><td>{l.altura} × {l.largura}</td><td>{brl(precoUnit(db, l))}</td><td>{brl(subtotal(db, l))}</td></tr>)}</tbody>
     </table>
+    {orc.entrega?.tipo && <p>Entrega: {orc.entrega.tipo}{orc.entrega.valor ? ` — ${brl(orc.entrega.valor)}` : ""}</p>}
+    {orc.pagamento?.forma && <p>Forma de pagamento: {orc.pagamento.forma}{orc.pagamento.forma === "Boleto parcelado" && orc.pagamento.parcelas ? ` em ${orc.pagamento.parcelas}x` : ""}</p>}
     <div className="quote-total">Total: <strong>{brl(totalOrc(db, orc))}</strong></div>
+    {!!orc.pagamento?.entrada && <div className="quote-total">Entrada: {brl(orc.pagamento.entrada)} · Saldo a pagar: <strong>{brl(saldoOrc(db, orc))}</strong></div>}
     <div className="quote-layouts">{orc.linhas.map((l, i) => l.layout && <figure key={l.id}><img src={l.layout} alt={`Layout item ${i + 1}`} /><figcaption>Item {i + 1}</figcaption></figure>)}</div>
     <footer className="quote-signature"><p>Aprovação do orçamento</p><div /><p>Nome e assinatura do responsável · Data: ____/____/________</p></footer>
   </article>;

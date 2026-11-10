@@ -10,6 +10,7 @@ export const snapshotSchema = z.object({
   descricao: z.string().max(4000),
   linhas: z.array(linhaSchema).max(200),
   total: z.number(),
+  extras: z.array(z.string().max(300)).max(10).optional(),
 });
 export type QuoteSnapshot = z.infer<typeof snapshotSchema>;
 const tokenSchema = z.string().regex(/^[a-f0-9]{32,64}$/);
