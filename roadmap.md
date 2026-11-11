@@ -11,3 +11,9 @@
 - [x] Separar despesas fixas e variáveis com valor mensal recorrente.
 - [x] Sincronizar custo mensal e ratear nos preços pelo faturamento previsto.
 - [x] Testar cálculos e lançamento completo nas telas.
+
+# Custos mensais reais
+- [x] Criar lançamentos por mês com custos fixos, variáveis, impostos e faturamento reais.
+- [x] Calcular lucro e margem restante sem alterar os preços dos orçamentos.
+- [ ] Verificar cálculos, persistência e uso da tela.
+- [ ] Somar custos fixos e variáveis do mês e comparar o impacto por item e orçamento, sem duplicar custos já incluídos.

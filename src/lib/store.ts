@@ -65,6 +65,8 @@ export const TIPOS_ENTREGA = ["Retirada balcão", "Entrega motoboy", "Correios",
 export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 export type Parcela = { vencimento: string; valor: number; paga: boolean };
 export type CentroDespesa = "fixa" | "variavel";
+export type ItemCustoMensal = { id: string; descricao: string; centro: CentroDespesa; valor: number };
+export type CustoMensal = { mes: string; faturamento: number; impostos: number; itens: ItemCustoMensal[] };
 export type ContaPagar = {
   id: string;
   descricao: string;
@@ -111,6 +113,7 @@ export type DB = {
   impostos: Imposto[];
   empresa: Empresa;
   tema?: ThemeId;
+  custosMensais?: CustoMensal[];
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

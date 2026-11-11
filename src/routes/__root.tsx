@@ -10,7 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { LayoutDashboard, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer, MessageCircle } from "lucide-react";
+import { LayoutDashboard, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer, MessageCircle, Calculator } from "lucide-react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeSync } from "@/components/theme-sync";
@@ -84,6 +84,7 @@ const nav = [
   { to: "/orcamentos", label: "Orçamentos", icon: FileText },
   { to: "/pedidos", label: "Pedidos aprovados", icon: ClipboardCheck },
   { to: "/financeiro", label: "Financeiro", icon: Wallet },
+  { to: "/custos-mensais", label: "Custos mensais", icon: Calculator },
   { to: "/configuracoes", label: "Configurações", icon: Settings },
   { to: "/contato", label: "Fale comigo", icon: MessageCircle },
 ] as const;

@@ -1,0 +1,45 @@
+import { beforeEach, expect, it } from "vitest";
+import { impactoMensal, novoCustoMensal, resultadoMensal, salvarCustoMensal } from "@/lib/custos-mensais";
+import { precoUnit, resetDemo, update, type DB, type CustoMensal } from "@/lib/store";
+
+const custo: CustoMensal = { mes: "2026-11", faturamento: 10000, impostos: 600, itens: [
+  { id: "a", descricao: "Aluguel", centro: "fixa", valor: 2000 },
+  { id: "b", descricao: "Materiais", centro: "variavel", valor: 3000 },
+] };
+function saved(): DB { const raw = localStorage.getItem("grafica-db-v1"); if (!raw) throw new Error("Dados não salvos"); return JSON.parse(raw) as DB; }
+beforeEach(() => { localStorage.clear(); resetDemo(); });
+it("calcula o lucro restante e a margem sobre o faturamento real", () => {
+  expect(resultadoMensal(custo)).toEqual({ fixos: 2000, variaveis: 3000, total: 5600, lucro: 4400, margem: 44 });
+  expect(resultadoMensal({ ...custo, itens: [...custo.itens, { id: "c", descricao: "Energia", centro: "fixa", valor: 1000 }] }).margem).toBe(34);
+});
+it("mostra prejuízo e não calcula percentual sem faturamento", () => {
+  expect(resultadoMensal({ ...custo, faturamento: 4000 }).margem).toBe(-40);
+  expect(resultadoMensal({ ...custo, faturamento: 0 }).margem).toBeNull();
+});
+it("preserva meses anteriores e substitui somente o mês editado", () => {
+  update((d) => salvarCustoMensal(d, custo));
+  update((d) => salvarCustoMensal(d, { ...custo, mes: "2026-12", faturamento: 20000 }));
+  update((d) => salvarCustoMensal(d, { ...custo, faturamento: 12000 }));
+  expect(saved().custosMensais?.length).toBe(2);
+  expect(saved().custosMensais?.find((c) => c.mes === "2026-12")?.faturamento).toBe(20000);
+  expect(saved().custosMensais?.find((c) => c.mes === "2026-11")?.faturamento).toBe(12000);
+});
+it("não altera margem configurada, despesas recorrentes nem preços", () => {
+  const antes = saved(); const linha = antes.orcamentos[0]?.linhas[0]; if (!linha) throw new Error("Linha ausente");
+  update((d) => salvarCustoMensal(d, custo));
+  expect(saved().empresa).toEqual(antes.empresa);
+  expect(saved().contas).toEqual(antes.contas);
+  expect(precoUnit(saved(), linha)).toBe(precoUnit(antes, linha));
+});
+it("inicia valores reais zerados sem inferir custos de parcelas", () => {
+  expect(novoCustoMensal(saved(), "2026-11").itens.map((i) => i.valor)).toEqual([0, 0]);
+});
+it("rejeita valores negativos e meses inválidos", () => {
+  expect(() => salvarCustoMensal(saved(), { ...custo, impostos: -1 })).toThrow();
+  expect(() => salvarCustoMensal(saved(), { ...custo, mes: "2026-13" })).toThrow();
+});
+it("soma fixos e variáveis no impacto de cada preço sem acrescentá-los novamente", () => {
+  expect(impactoMensal(custo, 100)).toEqual({ despesas: 50, impostos: 6, restante: 44 });
+  expect(impactoMensal(custo, 1000)).toEqual({ despesas: 500, impostos: 60, restante: 440 });
+  expect(impactoMensal({ ...custo, faturamento: 0 }, 100)).toBeNull();
+});
