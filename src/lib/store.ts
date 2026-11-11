@@ -64,11 +64,14 @@ export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
 export const TIPOS_ENTREGA = ["Retirada balcão", "Entrega motoboy", "Correios", "Transportadora", "Instalação Trik"] as const;
 export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 export type Parcela = { vencimento: string; valor: number; paga: boolean };
+export type CentroDespesa = "fixa" | "variavel";
 export type ContaPagar = {
   id: string;
   descricao: string;
   fornecedorId: string;
   parcelas: Parcela[];
+  centro?: CentroDespesa;
+  valorMensal?: number;
 };
 export type Funcionario = { id: string; nome: string; custoHora: number };
 export type Imposto = { id: string; nome: string; percentual: number };
@@ -92,6 +95,8 @@ export type Empresa = {
   logo: string;
   margem: number;
   custoFixoMensal: number;
+  custoFixoAutomatico?: boolean;
+  faturamentoPrevistoMensal?: number;
 };
 
 export type DB = {
@@ -213,7 +218,7 @@ function load(): DB {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as DB) : seed();
-    state = { ...parsed, tema: normalizeTheme(parsed.tema) };
+    state = sincronizarCustos({ ...parsed, tema: normalizeTheme(parsed.tema) });
   } catch {
     state = seed();
   }
@@ -221,7 +226,7 @@ function load(): DB {
 }
 
 export function update(fn: (d: DB) => DB) {
-  state = fn(load());
+  state = sincronizarCustos(fn(load()));
   localStorage.setItem(KEY, JSON.stringify(state));
   listeners.forEach((l) => l());
 }
@@ -239,6 +244,22 @@ export function resetDemo() {
 }
 
 /* ---------- Regras de preço ---------- */
+export const despesasFixasMensais = (db: DB) => round2(db.contas.reduce((s, c) =>
+  s + (c.centro === "fixa" ? Math.max(0, c.valorMensal || 0) : 0), 0));
+
+function sincronizarCustos(db: DB): DB {
+  return db.empresa.custoFixoAutomatico
+    ? { ...db, empresa: { ...db.empresa, custoFixoMensal: despesasFixasMensais(db) } }
+    : db;
+}
+
+export function percentualCustoFixo(db: DB): number {
+  const previsto = db.empresa.faturamentoPrevistoMensal || 0;
+  const custo = Math.max(0, db.empresa.custoFixoMensal || 0);
+  const impostos = db.impostos.reduce((s, i) => s + i.percentual, 0) / 100;
+  return previsto > 0 && custo / previsto + impostos < 1 ? custo / previsto : 0;
+}
+
 export function custoLinha(db: DB, l: LinhaOrc): number {
   const area = (l.altura || 0) * (l.largura || 0);
   const mat = db.materiais.find((m) => m.id === l.materialId);
@@ -260,7 +281,8 @@ export function precoUnit(db: DB, l: LinhaOrc): number {
   const custo = custoLinha(db, l);
   const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
   const comMargem = custo * (1 + db.empresa.margem / 100);
-  return round2(imp < 100 ? comMargem / (1 - imp / 100) : comMargem);
+  const deducoes = imp / 100 + percentualCustoFixo(db);
+  return round2(deducoes < 1 ? comMargem / (1 - deducoes) : comMargem);
 }
 
 export const subtotal = (db: DB, l: LinhaOrc) => round2(precoUnit(db, l) * (l.quant || 0));

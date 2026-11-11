@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { themes, normalizeTheme } from "@/lib/themes";
 import { Field, PageHeader } from "@/components/kit";
-import { resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
+import { percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
@@ -23,6 +23,7 @@ export const Route = createFileRoute("/configuracoes")({
 function Config() {
   const db = useDB();
   const e = db.empresa;
+  const custoPercentual = percentualCustoFixo(db);
   const setE = (k: keyof Empresa, v: string | number) => update((d) => ({ ...d, empresa: { ...d.empresa, [k]: v } }));
   return (
     <div>
@@ -89,7 +90,11 @@ function Config() {
           <div className="card-glow grid grid-cols-2 gap-3 p-5">
             <h2 className="col-span-2 font-semibold">Precificação</h2>
             <Field label="Margem de lucro (%)"><input className="field" type="number" value={e.margem} onChange={(x) => setE("margem", +x.target.value)} /></Field>
-            <Field label="Custo fixo mensal (R$)"><input className="field" type="number" value={e.custoFixoMensal} onChange={(x) => setE("custoFixoMensal", +x.target.value)} /></Field>
+            <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={e.custoFixoAutomatico ?? false} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, custoFixoAutomatico: x.target.checked } }))} />Somar despesas fixas do Financeiro</label>
+            <Field label="Custo fixo mensal (R$)"><input className="field" type="number" min={0} step="0.01" readOnly={e.custoFixoAutomatico} value={e.custoFixoMensal} onChange={(x) => setE("custoFixoMensal", Math.max(0, +x.target.value))} /></Field>
+            <Field label="Faturamento previsto mensal (R$)"><input className="field" type="number" min={0} step="0.01" value={e.faturamentoPrevistoMensal ?? 0} onChange={(x) => setE("faturamentoPrevistoMensal", Math.max(0, +x.target.value))} /></Field>
+            <div className="col-span-2 text-sm text-muted-foreground">Custo fixo sobre as vendas: {(custoPercentual * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%</div>
+            {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">Informe um faturamento previsto maior que o custo fixo, com espaço para os impostos; o rateio ainda não está aplicado aos preços.</p>}
           </div>
           <Lista titulo="Impostos" campo="percentual" rotulo="%" itens={db.impostos.map((i) => ({ id: i.id, nome: i.nome, valor: i.percentual }))}
             onAdd={() => update((d) => ({ ...d, impostos: [...d.impostos, { id: uid(), nome: "Novo imposto", percentual: 0 }] }))}

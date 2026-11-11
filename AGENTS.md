@@ -35,3 +35,4 @@ use the editor.
 - Budget PDFs render through a dedicated print-only document and shared company-details formatter; why: editable controls and interface themes must not clip or obscure printed business details.
 - Theme palettes are semantic CSS token overrides applied after hydration; why: keep every screen consistent without server/browser markup mismatches.
 - Online quote approval publishes a price snapshot to the backend under an unguessable token (/aprovar/$token); why: quotes stay browser-local but customers need a shared, tamper-free view and one-time decision.
+- Fixed-expense totals are derived in the local store when automatic costing is enabled, independently of bill installments and payment status; pricing allocates this total as a revenue percentage using the monthly sales forecast, preserving legacy manual costing until enabled.
