@@ -99,6 +99,12 @@ export type Empresa = {
   custoFixoMensal: number;
   custoFixoAutomatico?: boolean;
   faturamentoPrevistoMensal?: number;
+  /** Quando ativo, a margem é o lucro desejado sobre o preço de venda (não acréscimo sobre o custo). */
+  margemSobreVenda?: boolean;
+  /** Taxa (%) cobrada por forma de pagamento, ex.: maquininha de cartão. */
+  taxasPagamento?: Partial<Record<FormaPagamento, number>>;
+  /** Comissão de venda (%) sobre o total. */
+  comissao?: number;
 };
 
 export type DB = {
@@ -283,8 +289,12 @@ export function custoLinha(db: DB, l: LinhaOrc): number {
 export function precoUnit(db: DB, l: LinhaOrc): number {
   const custo = custoLinha(db, l);
   const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
-  const comMargem = custo * (1 + db.empresa.margem / 100);
   const deducoes = imp / 100 + percentualCustoFixo(db);
+  if (db.empresa.margemSobreVenda) {
+    const total = deducoes + db.empresa.margem / 100;
+    if (total < 1) return round2(custo / (1 - total));
+  }
+  const comMargem = custo * (1 + db.empresa.margem / 100);
   return round2(deducoes < 1 ? comMargem / (1 - deducoes) : comMargem);
 }
 
