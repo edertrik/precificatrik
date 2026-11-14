@@ -17,3 +17,8 @@
 - [x] Calcular lucro e margem restante sem alterar os preços dos orçamentos.
 - [x] Verificar cálculos, persistência e uso da tela.
 - [x] Somar custos fixos e variáveis do mês e comparar o impacto por item e orçamento, sem duplicar custos já incluídos.
+
+# Melhorias da planilha
+- [x] Margem opcional sobre o preço de venda.
+- [x] Taxas por forma de pagamento e comissão.
+- [x] Lucro estimado por orçamento, só na tela.

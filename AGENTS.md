@@ -37,3 +37,4 @@ use the editor.
 - Online quote approval publishes a price snapshot to the backend under an unguessable token (/aprovar/$token); why: quotes stay browser-local but customers need a shared, tamper-free view and one-time decision.
 - Fixed-expense totals are derived in the local store when automatic costing is enabled, independently of bill installments and payment status; pricing allocates this total as a revenue percentage using the monthly sales forecast, preserving legacy manual costing until enabled.
 - Actual monthly costs use a separate month-keyed local ledger with explicit revenue and taxes; why: realized profit must not overwrite pricing markup, recurring expenses, or quote prices.
+- Quote profitability (src/lib/rentabilidade.ts) is screen-only and never changes prices or the PDF; sale-based margin is an opt-in empresa flag so existing prices stay unchanged.

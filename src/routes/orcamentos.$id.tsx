@@ -7,6 +7,7 @@ import { gerarDescricao, compartilharOrcamento, verOrcamento } from "@/lib/orcam
 import { toast } from "sonner";
 import { Field, PageHeader } from "@/components/kit";
 import { Button } from "@/components/ui/button";
+import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { brl, dataBR, precoUnit, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
@@ -233,6 +234,7 @@ function Editor() {
           {pag.entrada > 0 && <span className="text-sm">Entrada {brl(pag.entrada)} · Saldo a pagar <strong>{brl(saldo)}</strong></span>}
         </div>
       </div>
+      <Rentabilidade db={db} orc={orc} />
     </div>
   );
 }
@@ -273,5 +275,22 @@ function LayoutBtn({ value, onChange }: { value?: string | undefined; onChange: 
         const r = new FileReader(); r.onload = () => onChange(String(r.result)); r.readAsDataURL(f);
       }} />
     </>
+  );
+}
+
+function Rentabilidade({ db, orc }: { db: Parameters<typeof rentabilidadeOrc>[0]; orc: Orcamento }) {
+  const r = rentabilidadeOrc(db, orc);
+  const baixo = r.margem !== null && r.margem < db.empresa.margem * (db.empresa.margemSobreVenda ? 1 : 0.5);
+  const linhas: [string, number][] = [["Materiais, processos e acabamentos", r.custoDireto], ["Entrega", r.entrega], ["Impostos", r.impostos], ["Rateio do custo fixo", r.custoFixo], [`Taxa ${orc.pagamento?.forma || "de pagamento"} (${r.taxaPct}%)`, r.taxaPagamento], ["Comissão", r.comissao]];
+  return (
+    <section aria-label="Lucro estimado" className="card-glow no-print mt-4 p-4">
+      <h2 className="mb-1 font-semibold">Lucro estimado deste orçamento</h2>
+      <p className="mb-3 text-xs text-muted-foreground">Visível só para você — não aparece no PDF nem para o cliente.</p>
+      <dl className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        {linhas.filter(([, v]) => v > 0).map(([k, v]) => <div key={k} className="flex justify-between gap-2 border-b pb-1"><dt className="text-muted-foreground">{k}</dt><dd>− {brl(v)}</dd></div>)}
+      </dl>
+      <p className="mt-3 text-sm">Lucro: <strong data-testid="lucro-orc" className={`font-display text-xl ${r.lucro < 0 ? "text-destructive" : "text-success"}`}>{brl(r.lucro)}</strong>{r.margem !== null && <span className="ml-2 text-muted-foreground">({r.margem.toLocaleString("pt-BR")}% do total)</span>}</p>
+      {baixo && <p role="alert" className="mt-2 text-sm text-destructive">Atenção: a margem deste orçamento está abaixo do esperado.</p>}
+    </section>
   );
 }

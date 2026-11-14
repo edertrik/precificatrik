@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { themes, normalizeTheme } from "@/lib/themes";
 import { Field, PageHeader } from "@/components/kit";
-import { percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
+import { FORMAS_PAGAMENTO, percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
@@ -90,6 +90,12 @@ function Config() {
           <div className="card-glow grid grid-cols-2 gap-3 p-5">
             <h2 className="col-span-2 font-semibold">Precificação</h2>
             <Field label="Margem de lucro (%)"><input className="field" type="number" value={e.margem} onChange={(x) => setE("margem", +x.target.value)} /></Field>
+            <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={e.margemSobreVenda ?? false} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, margemSobreVenda: x.target.checked } }))} />Margem como lucro sobre o preço de venda</label>
+            <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{e.margemSobreVenda ? `Ex.: custo R$ 100 com ${e.margem}% → lucro de ${e.margem}% do preço final.` : "Hoje a margem é um acréscimo sobre o custo. Ative para que ela seja o lucro real sobre a venda."}</p>
+            <Field label="Comissão de venda (%)"><input className="field" type="number" min={0} step="0.1" value={e.comissao ?? 0} onChange={(x) => setE("comissao", Math.max(0, +x.target.value))} /></Field>
+            <div />
+            <h3 className="col-span-2 mt-2 text-sm font-semibold">Taxas por forma de pagamento (%)</h3>
+            {FORMAS_PAGAMENTO.map((f) => <Field key={f} label={f}><input aria-label={`Taxa ${f}`} className="field" type="number" min={0} step="0.01" value={e.taxasPagamento?.[f] ?? 0} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, taxasPagamento: { ...d.empresa.taxasPagamento, [f]: Math.max(0, +x.target.value) } } }))} /></Field>)}
             <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={e.custoFixoAutomatico ?? false} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, custoFixoAutomatico: x.target.checked } }))} />Somar despesas fixas do Financeiro</label>
             <Field label="Custo fixo mensal (R$)"><input className="field" type="number" min={0} step="0.01" readOnly={e.custoFixoAutomatico} value={e.custoFixoMensal} onChange={(x) => setE("custoFixoMensal", Math.max(0, +x.target.value))} /></Field>
             <Field label="Faturamento previsto mensal (R$)"><input className="field" type="number" min={0} step="0.01" value={e.faturamentoPrevistoMensal ?? 0} onChange={(x) => setE("faturamentoPrevistoMensal", Math.max(0, +x.target.value))} /></Field>
