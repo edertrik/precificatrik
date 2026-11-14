@@ -3,8 +3,8 @@ import { useState } from "react";
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, PageHeader } from "@/components/kit";
-import { brl, precoUnit, subtotal, totalOrc, uid, update, useDB, type CustoMensal, type CentroDespesa } from "@/lib/store";
-import { alertasMensais, impactoMensal, pontoEquilibrio, novoCustoMensal, resultadoMensal, salvarCustoMensal } from "@/lib/custos-mensais";
+import { brl, custoLinha, precoUnit, subtotal, totalOrc, uid, update, useDB, type CustoMensal, type CentroDespesa } from "@/lib/store";
+import { alertasMensais, impactoMensal, margemReal, pontoEquilibrio, novoCustoMensal, resultadoMensal, salvarCustoMensal } from "@/lib/custos-mensais";
 
 export const Route = createFileRoute("/custos-mensais")({
   head: () => ({ meta: [
@@ -70,11 +70,14 @@ function CustosMensais() {
         {db.orcamentos.map((o) => <option key={o.id} value={o.id}>#{o.numero} · {db.pessoas.find((p) => p.id === o.clienteId)?.nome ?? "Sem cliente"}</option>)}
       </select></Field>
       {custo.faturamento <= 0 && <p role="status" className="mb-4 text-sm text-muted-foreground">Informe o faturamento real do mês para calcular o impacto.</p>}
-      {orcamento && <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Item</th><th>Quantidade</th><th>Preço unitário</th><th>Despesas / un.</th><th>Impostos / un.</th><th>Restante / un.</th><th>Total do item</th></tr></thead><tbody>
+      {orcamento && <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Item</th><th>Quantidade</th><th>Preço fixo</th><th>Preço real</th><th>Despesas / un.</th><th>Impostos / un.</th><th>Restante / un.</th><th>Margem real</th><th>Total do item</th></tr></thead><tbody>
         {orcamento.linhas.map((linha) => {
-          const preco = precoUnit(db, linha);
+          const fixo = precoUnit(db, linha);
+          const preco = custo.precosReais?.[linha.id] ?? fixo;
           const impacto = impactoMensal(custo, preco);
-          return <tr key={linha.id}><td>{db.produtos.find((p) => p.id === linha.produtoId)?.nome ?? "Item"}</td><td>{linha.quant}</td><td>{brl(preco)}</td><td>{impacto ? brl(impacto.despesas) : "—"}</td><td>{impacto ? brl(impacto.impostos) : "—"}</td><td className={impacto && impacto.restante < 0 ? "text-destructive" : "text-success"}>{impacto ? brl(impacto.restante) : "—"}</td><td>{brl(subtotal(db, linha))}</td></tr>;
+          const margem = margemReal(custo, preco, custoLinha(db, linha));
+          const nome = db.produtos.find((p) => p.id === linha.produtoId)?.nome ?? "Item";
+          return <tr key={linha.id}><td>{nome}</td><td>{linha.quant}</td><td>{brl(fixo)}</td><td><input aria-label={`Preço real de ${nome}`} className="field w-28" type="number" min={0} step="0.01" value={preco} onChange={(e) => salvar({ ...custo, precosReais: { ...custo.precosReais, [linha.id]: valorNumero(e.target.value) } })} /></td><td>{impacto ? brl(impacto.despesas) : "—"}</td><td>{impacto ? brl(impacto.impostos) : "—"}</td><td className={impacto && impacto.restante < 0 ? "text-destructive" : "text-success"}>{impacto ? brl(impacto.restante) : "—"}</td><td data-testid="margem-real" className={margem !== null && margem < 0 ? "text-destructive" : ""}>{margem === null ? "—" : `${margem.toLocaleString("pt-BR")}%`}</td><td>{brl(subtotal(db, linha))}</td></tr>;
         })}
       </tbody></table></div>}
       {orcamento && <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

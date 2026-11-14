@@ -66,7 +66,7 @@ export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 export type Parcela = { vencimento: string; valor: number; paga: boolean };
 export type CentroDespesa = "fixa" | "variavel";
 export type ItemCustoMensal = { id: string; descricao: string; centro: CentroDespesa; valor: number };
-export type CustoMensal = { mes: string; faturamento: number; impostos: number; itens: ItemCustoMensal[] };
+export type CustoMensal = { mes: string; faturamento: number; impostos: number; itens: ItemCustoMensal[]; /** Preço real praticado por linha de orçamento (id da linha), só para análise. */ precosReais?: Record<string, number> };
 export type ContaPagar = {
   id: string;
   descricao: string;

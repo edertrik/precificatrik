@@ -51,3 +51,10 @@ describe("alertas mensais", () => {
   it("fixas acima do faturamento gera os três alertas", () => expect(alertas(c(1000, 2000, 100)).map((a) => a.tipo)).toEqual(["fixas", "equilibrio", "margem"]));
   it("abaixo do equilíbrio sem fixas acima", () => expect(alertas(c(3000, 2000, 1500)).map((a) => a.tipo)).toEqual(["equilibrio", "margem"]));
 });
+
+import { margemReal } from "@/lib/custos-mensais";
+it("margem real: preço 100, custo direto 20, fixos 30% e impostos 10% → 40%; com preço 50 → 20%", () => {
+  const c = { mes: "2026-11", faturamento: 10000, impostos: 1000, itens: [{ id: "a", descricao: "A", centro: "fixa" as const, valor: 3000 }] };
+  expect(margemReal(c, 100, 20)).toBe(40);
+  expect(margemReal(c, 50, 20)).toBe(20);
+});

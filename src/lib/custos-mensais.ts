@@ -46,3 +46,12 @@ export function alertasMensais(custo: CustoMensal): AlertaMensal[] {
   if (r.lucro < 0) out.push({ tipo: "margem", mensagem: `Margem negativa: prejuízo de ${brl(-r.lucro)}${r.margem !== null ? ` (${r.margem.toLocaleString("pt-BR")}%)` : ""}.` });
   return out;
 }
+
+/** Margem real (%) de um preço praticado: desconta o custo direto do item (materiais, processos, acabamentos)
+ * e a fatia proporcional de custos fixos e impostos do mês. Variáveis não entram de novo para não duplicar materiais. */
+export function margemReal(custo: CustoMensal, preco: number, custoDireto: number): number | null {
+  if (custo.faturamento <= 0 || preco <= 0) return null;
+  const r = resultadoMensal(custo);
+  const restante = preco - custoDireto - preco * (r.fixos + custo.impostos) / custo.faturamento;
+  return round2(restante / preco * 100);
+}

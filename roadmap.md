@@ -23,3 +23,4 @@
 - [x] Taxas por forma de pagamento e comissão.
 - [x] Lucro estimado por orçamento, só na tela.
 - [x] Alertas mensais: fixas acima do faturamento, abaixo do ponto de equilíbrio, margem negativa.
+- [x] Preço real por item e margem real na tela de custos, sem alterar preços fixos.
