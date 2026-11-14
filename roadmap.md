@@ -22,3 +22,4 @@
 - [x] Margem opcional sobre o preço de venda.
 - [x] Taxas por forma de pagamento e comissão.
 - [x] Lucro estimado por orçamento, só na tela.
+- [x] Alertas mensais: fixas acima do faturamento, abaixo do ponto de equilíbrio, margem negativa.

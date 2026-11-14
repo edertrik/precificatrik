@@ -25,3 +25,24 @@ export function impactoMensal(custo: CustoMensal, preco: number) {
   const impostos = round2(preco * custo.impostos / custo.faturamento);
   return { despesas, impostos, restante: round2(preco - despesas - impostos) };
 }
+/** Ponto de equilíbrio: faturamento que cobre fixos, mantendo a proporção de variáveis + impostos do mês. */
+export function pontoEquilibrio(custo: CustoMensal): number | null {
+  if (custo.faturamento <= 0) return null;
+  const r = resultadoMensal(custo);
+  const contribuicao = 1 - (r.variaveis + custo.impostos) / custo.faturamento;
+  return contribuicao > 0 ? round2(r.fixos / contribuicao) : null;
+}
+
+export type AlertaMensal = { tipo: "fixas" | "equilibrio" | "margem"; mensagem: string };
+
+export function alertasMensais(custo: CustoMensal): AlertaMensal[] {
+  const r = resultadoMensal(custo);
+  const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const out: AlertaMensal[] = [];
+  if (r.fixos > 0 && r.fixos > custo.faturamento) out.push({ tipo: "fixas", mensagem: `Despesas fixas (${brl(r.fixos)}) acima do faturamento (${brl(custo.faturamento)}).` });
+  const pe = pontoEquilibrio(custo);
+  if (custo.faturamento > 0 && (pe === null ? r.total > 0 : custo.faturamento < pe))
+    out.push({ tipo: "equilibrio", mensagem: pe === null ? "Variáveis e impostos consomem todo o faturamento: não há ponto de equilíbrio possível neste mês." : `Faturamento abaixo do ponto de equilíbrio (${brl(pe)}). Faltam ${brl(round2(pe - custo.faturamento))} em vendas.` });
+  if (r.lucro < 0) out.push({ tipo: "margem", mensagem: `Margem negativa: prejuízo de ${brl(-r.lucro)}${r.margem !== null ? ` (${r.margem.toLocaleString("pt-BR")}%)` : ""}.` });
+  return out;
+}

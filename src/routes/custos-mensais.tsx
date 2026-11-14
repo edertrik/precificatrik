@@ -1,10 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, PageHeader } from "@/components/kit";
 import { brl, precoUnit, subtotal, totalOrc, uid, update, useDB, type CustoMensal, type CentroDespesa } from "@/lib/store";
-import { impactoMensal, novoCustoMensal, resultadoMensal, salvarCustoMensal } from "@/lib/custos-mensais";
+import { alertasMensais, impactoMensal, pontoEquilibrio, novoCustoMensal, resultadoMensal, salvarCustoMensal } from "@/lib/custos-mensais";
 
 export const Route = createFileRoute("/custos-mensais")({
   head: () => ({ meta: [
@@ -36,6 +36,10 @@ function CustosMensais() {
       <Field label="Faturamento real do mês (R$)"><input className="field" type="number" min={0} step="0.01" value={custo.faturamento} onChange={(e) => salvar({ ...custo, faturamento: valorNumero(e.target.value) })} /></Field>
       <Field label="Impostos reais do mês (R$)"><input className="field" type="number" min={0} step="0.01" value={custo.impostos} onChange={(e) => salvar({ ...custo, impostos: valorNumero(e.target.value) })} /></Field>
     </section>
+    {alertasMensais(custo).length > 0 && <section aria-label="Alertas" className="mb-6 grid gap-2">
+      {alertasMensais(custo).map((a) => <p key={a.tipo} role="alert" className="flex items-start gap-2 rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{a.mensagem}</p>)}
+    </section>}
+    {pontoEquilibrio(custo) !== null && <p className="mb-4 text-sm text-muted-foreground">Ponto de equilíbrio do mês: <strong>{brl(pontoEquilibrio(custo) ?? 0)}</strong></p>}
     <section className="mb-8 grid gap-4 border-b pb-6 sm:grid-cols-2 lg:grid-cols-4" aria-label="Resultado mensal">
       <div><p className="text-sm text-muted-foreground">Custos fixos</p><p className="text-xl font-semibold">{brl(resultado.fixos)}</p></div>
       <div><p className="text-sm text-muted-foreground">Custos variáveis + impostos</p><p className="text-xl font-semibold">{brl(resultado.variaveis + custo.impostos)}</p></div>

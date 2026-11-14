@@ -43,3 +43,11 @@ it("soma fixos e variáveis no impacto de cada preço sem acrescentá-los novame
   expect(impactoMensal(custo, 1000)).toEqual({ despesas: 500, impostos: 60, restante: 440 });
   expect(impactoMensal({ ...custo, faturamento: 0 }, 100)).toBeNull();
 });
+import { alertasMensais as alertas, pontoEquilibrio as pe } from "@/lib/custos-mensais";
+describe("alertas mensais", () => {
+  const c = (faturamento: number, fixo: number, variavel: number, impostos = 0) => ({ mes: "2026-11", faturamento, impostos, itens: [{ id: "a", descricao: "A", centro: "fixa" as const, valor: fixo }, { id: "b", descricao: "B", centro: "variavel" as const, valor: variavel }] });
+  it("sem alertas quando há lucro", () => expect(alertas(c(10000, 2000, 3000))).toEqual([]));
+  it("ponto de equilíbrio: fixos 2000, variáveis 50% → 4000", () => expect(pe(c(10000, 2000, 5000))).toBe(4000));
+  it("fixas acima do faturamento gera os três alertas", () => expect(alertas(c(1000, 2000, 100)).map((a) => a.tipo)).toEqual(["fixas", "equilibrio", "margem"]));
+  it("abaixo do equilíbrio sem fixas acima", () => expect(alertas(c(3000, 2000, 1500)).map((a) => a.tipo)).toEqual(["equilibrio", "margem"]));
+});
