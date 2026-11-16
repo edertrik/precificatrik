@@ -74,6 +74,7 @@ function Editor() {
   const saldo = saldoOrc(db, orc);
   const pag = orc.pagamento ?? { forma: "" as const, entrada: 0 };
   const ent = orc.entrega ?? { tipo: "" as const, valor: 0 };
+  const criacao = orc.criacao ?? 0;
   const cliente = db.pessoas.find((p) => p.id === orc.clienteId);
   const clientesFiltrados = db.pessoas
     .filter((p) => p.tipo === "cliente")
@@ -94,7 +95,7 @@ function Editor() {
     const e = companyDetails(db.empresa);
     const snapshot = {
       numero: orc.numero, data: dataBR(orc.data), cliente: cliente?.nome ?? "", descricao: orc.descricao ?? "", total: Math.round(total * 100) / 100,
-      extras: [ent.tipo && `Entrega: ${ent.tipo}${ent.valor ? ` — ${brl(ent.valor)}` : ""}`, pag.forma && `Pagamento: ${pag.forma}${pag.forma === "Boleto parcelado" && pag.parcelas ? ` em ${pag.parcelas}x` : ""}`, pag.entrada ? `Entrada: ${brl(pag.entrada)} · Saldo a pagar: ${brl(saldo)}` : ""].filter(Boolean) as string[],
+      extras: [criacao > 0 && `Criação de arte: ${brl(criacao)}`, ent.tipo && `Entrega: ${ent.tipo}${ent.valor ? ` — ${brl(ent.valor)}` : ""}`, pag.forma && `Pagamento: ${pag.forma}${pag.forma === "Boleto parcelado" && pag.parcelas ? ` em ${pag.parcelas}x` : ""}`, pag.entrada ? `Entrada: ${brl(pag.entrada)} · Saldo a pagar: ${brl(saldo)}` : ""].filter(Boolean) as string[],
       empresa: { nome: e.nome, logo: e.logo, linhas: [e.nomeFantasia, ...e.registros, e.endereco, e.contatos].filter(Boolean) },
       linhas: orc.linhas.map((l) => ({ quant: l.quant, unitario: precoUnit(db, l), subtotal: subtotal(db, l), dimensoes: `${l.altura} × ${l.largura} m`,
         descricao: [nomeDe(db.produtos, l.produtoId), nomeDe(db.materiais, l.materialId), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(" · ") })),
@@ -113,7 +114,7 @@ function Editor() {
   const whatsapp = () => {
     if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
     const txt = `*${db.empresa.nome}* - Orçamento #${orc.numero}\n` + orc.linhas.map((l, i) =>
-      `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} ${nomeDe(db.materiais, l.materialId)} ${l.altura}x${l.largura}m - ${brl(subtotal(db, l))}`).join("\n") + (ent.tipo ? `\nEntrega: ${ent.tipo}${ent.valor ? " - " + brl(ent.valor) : ""}` : "") + (pag.forma ? `\nPagamento: ${pag.forma}` : "") + `\n*Total: ${brl(total)}*` + (pag.entrada ? `\nEntrada: ${brl(pag.entrada)}\n*Saldo: ${brl(saldo)}*` : "");
+      `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} ${nomeDe(db.materiais, l.materialId)} ${l.altura}x${l.largura}m - ${brl(subtotal(db, l))}`).join("\n") + (criacao > 0 ? `\nCriação de arte: ${brl(criacao)}` : "") + (ent.tipo ? `\nEntrega: ${ent.tipo}${ent.valor ? " - " + brl(ent.valor) : ""}` : "") + (pag.forma ? `\nPagamento: ${pag.forma}` : "") + `\n*Total: ${brl(total)}*` + (pag.entrada ? `\nEntrada: ${brl(pag.entrada)}\n*Saldo: ${brl(saldo)}*` : "");
     const tel = (cliente?.telefone ?? "").replace(/\D/g, "");
     window.open(`https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(txt)}`, "_blank");
   };
@@ -250,6 +251,7 @@ function Editor() {
       </div>
 
       <div className="card-glow no-print mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Criação de arte (R$)"><input aria-label="Valor da criação de arte" className="field" type="number" min={0} step="0.01" value={criacao || ""} onChange={(e) => setOrc({ ...orc, criacao: Math.max(0, +e.target.value) })} /></Field>
         <Field label="Entrega">
           <select className="field" value={ent.tipo} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, tipo: e.target.value as typeof ent.tipo } })}>
             <option value="">Selecione...</option>{TIPOS_ENTREGA.map((t) => <option key={t}>{t}</option>)}
@@ -264,7 +266,7 @@ function Editor() {
         {pag.forma === "Boleto parcelado" && <Field label="Nº de parcelas"><input className="field" type="number" min={2} max={24} value={pag.parcelas ?? 2} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, parcelas: +e.target.value } })} /></Field>}
         <Field label="Valor de entrada (R$)"><input aria-label="Valor de entrada" className="field" type="number" min={0} step="0.01" value={pag.entrada || ""} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, entrada: Math.max(0, +e.target.value) } })} /></Field>
         <div className="flex flex-col items-end justify-end gap-1 sm:col-span-2 lg:col-span-4">
-          {ent.valor > 0 && <span className="text-sm text-muted-foreground">Itens {brl(itens)} + entrega {brl(ent.valor)}</span>}
+          {(ent.valor > 0 || criacao > 0) && <span className="text-sm text-muted-foreground">Itens {brl(itens)}{ent.valor > 0 && ` + entrega ${brl(ent.valor)}`}{criacao > 0 && ` + criação de arte ${brl(criacao)}`}</span>}
           <span className="text-sm">Total: <strong className="font-display text-2xl text-primary">{brl(total)}</strong></span>
           {pag.entrada > 0 && <span className="text-sm">Entrada {brl(pag.entrada)} · Saldo a pagar <strong>{brl(saldo)}</strong></span>}
         </div>
@@ -326,7 +328,7 @@ function LayoutBtn({ value, onChange }: { value?: string | undefined; onChange: 
 function Rentabilidade({ db, orc }: { db: Parameters<typeof rentabilidadeOrc>[0]; orc: Orcamento }) {
   const r = rentabilidadeOrc(db, orc);
   const baixo = r.margem !== null && r.margem < db.empresa.margem * (db.empresa.margemSobreVenda ? 1 : 0.5);
-  const linhas: [string, number][] = [["Materiais, processos e acabamentos", r.custoDireto], ["Entrega", r.entrega], ["Impostos", r.impostos], ["Rateio do custo fixo", r.custoFixo], [`Taxa ${orc.pagamento?.forma || "de pagamento"} (${r.taxaPct}%)`, r.taxaPagamento], ["Comissão", r.comissao], ["Despesas variáveis sobre a venda", r.despesasVariaveis]];
+  const linhas: [string, number][] = [["Materiais, processos e acabamentos", r.custoDireto], ["Criação de arte", r.criacao], ["Entrega", r.entrega], ["Impostos", r.impostos], ["Rateio do custo fixo", r.custoFixo], [`Taxa ${orc.pagamento?.forma || "de pagamento"} (${r.taxaPct}%)`, r.taxaPagamento], ["Comissão", r.comissao], ["Despesas variáveis sobre a venda", r.despesasVariaveis]];
   return (
     <section aria-label="Lucro estimado" className="card-glow no-print mt-4 p-4">
       <h2 className="mb-1 font-semibold">Lucro estimado deste orçamento</h2>

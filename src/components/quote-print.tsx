@@ -29,6 +29,7 @@ export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
         {l.acabamentoIds.length > 0 && <p>{l.acabamentoIds.map((a) => name(db.acabamentos, a)).join(", ")}</p>}
       </td><td>{l.altura} × {l.largura}</td><td>{brl(precoUnit(db, l))}</td><td>{brl(subtotal(db, l))}</td></tr>)}</tbody>
     </table>
+    {!!orc.criacao && <p>Criação de arte: {brl(orc.criacao)}</p>}
     {orc.entrega?.tipo && <p>Entrega: {orc.entrega.tipo}{orc.entrega.valor ? ` — ${brl(orc.entrega.valor)}` : ""}</p>}
     {orc.pagamento?.forma && <p>Forma de pagamento: {orc.pagamento.forma}{orc.pagamento.forma === "Boleto parcelado" && orc.pagamento.parcelas ? ` em ${orc.pagamento.parcelas}x` : ""}</p>}
     <div className="quote-total">Total: <strong>{brl(totalOrc(db, orc))}</strong></div>

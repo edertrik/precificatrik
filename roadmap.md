@@ -45,3 +45,7 @@
 - [x] Remover a tela separada de Custos por processo do menu e do endereço.
 - [x] Editar minutos por etapa, valor da hora, equipamentos e folha dentro da aba Processos de Itens.
 - [x] Testar edição dos minutos na aba e ausência da tela no menu.
+
+# Criação de arte no orçamento
+- [x] Campo "Criação de arte (R$)" na parte de baixo, junto de entrega e forma de pagamento.
+- [x] Valor soma no total, sai no PDF, no WhatsApp, no link de aprovação e no lucro estimado.
