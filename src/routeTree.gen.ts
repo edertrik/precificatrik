@@ -14,6 +14,7 @@ import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as ContatoRouteImport } from './routes/contato'
 import { Route as CustosMensaisRouteImport } from './routes/custos-mensais'
+import { Route as CustosProcessoRouteImport } from './routes/custos-processo'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as ItensRouteImport } from './routes/itens'
 import { Route as PedidosRouteImport } from './routes/pedidos'
@@ -45,6 +46,11 @@ const ContatoRoute = ContatoRouteImport.update({
 const CustosMensaisRoute = CustosMensaisRouteImport.update({
   id: '/custos-mensais',
   path: '/custos-mensais',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustosProcessoRoute = CustosProcessoRouteImport.update({
+  id: '/custos-processo',
+  path: '/custos-processo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FinanceiroRoute = FinanceiroRouteImport.update({
@@ -89,6 +95,7 @@ export interface FileRoutesByFullPath {
   '/configuracoes': typeof ConfiguracoesRoute
   '/contato': typeof ContatoRoute
   '/custos-mensais': typeof CustosMensaisRoute
+  '/custos-processo': typeof CustosProcessoRoute
   '/financeiro': typeof FinanceiroRoute
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/configuracoes': typeof ConfiguracoesRoute
   '/contato': typeof ContatoRoute
   '/custos-mensais': typeof CustosMensaisRoute
+  '/custos-processo': typeof CustosProcessoRoute
   '/financeiro': typeof FinanceiroRoute
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/configuracoes': typeof ConfiguracoesRoute
   '/contato': typeof ContatoRoute
   '/custos-mensais': typeof CustosMensaisRoute
+  '/custos-processo': typeof CustosProcessoRoute
   '/financeiro': typeof FinanceiroRoute
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/contato'
     | '/custos-mensais'
+    | '/custos-processo'
     | '/financeiro'
     | '/itens'
     | '/pedidos'
@@ -148,6 +158,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/contato'
     | '/custos-mensais'
+    | '/custos-processo'
     | '/financeiro'
     | '/itens'
     | '/pedidos'
@@ -162,6 +173,7 @@ export interface FileRouteTypes {
     | '/configuracoes'
     | '/contato'
     | '/custos-mensais'
+    | '/custos-processo'
     | '/financeiro'
     | '/itens'
     | '/pedidos'
@@ -177,6 +189,7 @@ export interface RootRouteChildren {
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   ContatoRoute: typeof ContatoRoute
   CustosMensaisRoute: typeof CustosMensaisRoute
+  CustosProcessoRoute: typeof CustosProcessoRoute
   FinanceiroRoute: typeof FinanceiroRoute
   ItensRoute: typeof ItensRoute
   PedidosRoute: typeof PedidosRoute
@@ -221,6 +234,13 @@ declare module '@tanstack/react-router' {
       path: '/custos-mensais'
       fullPath: '/custos-mensais'
       preLoaderRoute: typeof CustosMensaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/custos-processo': {
+      id: '/custos-processo'
+      path: '/custos-processo'
+      fullPath: '/custos-processo'
+      preLoaderRoute: typeof CustosProcessoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/financeiro': {
@@ -281,6 +301,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfiguracoesRoute: ConfiguracoesRoute,
   ContatoRoute: ContatoRoute,
   CustosMensaisRoute: CustosMensaisRoute,
+  CustosProcessoRoute: CustosProcessoRoute,
   FinanceiroRoute: FinanceiroRoute,
   ItensRoute: ItensRoute,
   PedidosRoute: PedidosRoute,

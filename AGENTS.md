@@ -41,3 +41,4 @@ use the editor.
 - Quote profitability (src/lib/rentabilidade.ts) is screen-only and never changes prices or the PDF; sale-based margin is an opt-in empresa flag so existing prices stay unchanged.
 - Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
 - Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.
+- Labour per process step (Processo.tempos minutes × empresa.valorHora) is part of custoLinha; fixed expenses flagged apropriada are excluded from the fixed-cost allocation; why: avoid charging payroll twice.

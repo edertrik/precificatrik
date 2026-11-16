@@ -31,7 +31,10 @@ export type Acabamento = {
   modo: Unidade | "material";
   materiais: string[];
 };
-export type Processo = { id: string; nome: string; preco: number; unidade: Unidade };
+export type Etapa = "corte" | "impressao" | "acabamento";
+export const ETAPAS: { id: Etapa; nome: string }[] = [{ id: "corte", nome: "Corte" }, { id: "impressao", nome: "Impressão" }, { id: "acabamento", nome: "Acabamento" }];
+/** tempos: minutos de mão de obra por unidade do processo (m² ou peça), por etapa. */
+export type Processo = { id: string; nome: string; preco: number; unidade: Unidade; tempos?: Partial<Record<Etapa, number>> };
 export type LinhaOrc = {
   id: string;
   quant: number;
@@ -76,6 +79,8 @@ export type ContaPagar = {
   parcelas: Parcela[];
   centro?: CentroDespesa;
   valorMensal?: number;
+  /** Já cobrada pela mão de obra dos processos: fica fora do rateio fixo para não cobrar duas vezes. */
+  apropriada?: boolean;
 };
 export type Funcionario = { id: string; nome: string; custoHora: number };
 export type Imposto = { id: string; nome: string; percentual: number };
@@ -107,6 +112,8 @@ export type Empresa = {
   taxasPagamento?: Partial<Record<FormaPagamento, number>>;
   /** Comissão de venda (%) sobre o total. */
   comissao?: number;
+  /** Valor da hora de mão de obra por etapa (planilha TRIK: R$ 15). */
+  valorHora?: number;
   /** Despesas variáveis sobre a venda (% do preço), sem materiais — esses já entram no custo do item. */
   despesasVariaveis?: { nome: string; percentual: number }[];
 };
@@ -258,7 +265,7 @@ export function resetDemo() {
 
 /* ---------- Regras de preço ---------- */
 export const despesasFixasMensais = (db: DB) => round2(db.contas.reduce((s, c) =>
-  s + (c.centro === "fixa" ? Math.max(0, c.valorMensal || 0) : 0), 0));
+  s + (c.centro === "fixa" && !c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
 
 function sincronizarCustos(db: DB): DB {
   return db.empresa.custoFixoAutomatico
@@ -288,8 +295,19 @@ export function custoLinha(db: DB, l: LinhaOrc): number {
     else if (a.modo === "un") acab += a.preco;
     else acab += a.preco * precoMat; // percentual (fator) do preço do material
   }
-  return precoMat + precoProc + acab;
+  return precoMat + precoProc + acab + maoDeObraLinha(db, l);
 }
+
+/** Custo de mão de obra por etapa de uma linha: minutos × valor da hora, por m² ou peça conforme o processo. */
+export function maoDeObraEtapas(db: DB, l: LinhaOrc): Record<Etapa, number> {
+  const proc = db.processos.find((p) => p.id === l.processoId);
+  const fator = proc?.unidade === "m2" ? (l.altura || 0) * (l.largura || 0) : 1;
+  const hora = Math.max(0, db.empresa.valorHora ?? 15);
+  const r = { corte: 0, impressao: 0, acabamento: 0 };
+  for (const e of ETAPAS) r[e.id] = Math.max(0, proc?.tempos?.[e.id] ?? 0) / 60 * hora * fator;
+  return r;
+}
+export const maoDeObraLinha = (db: DB, l: LinhaOrc) => { const r = maoDeObraEtapas(db, l); return r.corte + r.impressao + r.acabamento; };
 
 export function precoUnit(db: DB, l: LinhaOrc): number {
   if (l.congelado) return l.congelado.preco;
