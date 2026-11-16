@@ -33,3 +33,4 @@
 - [x] Orçamento aprovado congela preços (mudança de custo não altera)
 - [ ] Composição de custos própria por produto/linha
 - [ ] Sem duplicidade de funcionário, máquina e despesas fixas
+- [x] Catálogo inicial (desativado) + campos de cadastro e ativar/desativar

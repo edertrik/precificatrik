@@ -4,7 +4,8 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/components/kit";
 import { importarPlanilhaTrik } from "@/lib/planilha-trik";
-import { brl, uid, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
+import { importarCatalogo } from "@/lib/catalogo";
+import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
 
 export const Route = createFileRoute("/itens")({
   head: () => ({
@@ -36,6 +37,16 @@ function Checks({ opts, value, onChange }: { opts: { id: string; nome: string }[
   );
 }
 
+function Extra<T extends CadastroExtra>({ v, set, campos }: { v: T; set: (v: T) => void; campos: (keyof CadastroExtra)[] }) {
+  const rot: Record<string, string> = { categoria: "Categoria", descricao: "Descrição", fornecedor: "Fornecedor", dimensoes: "Dimensões", perda: "Perda (%)", setor: "Setor", maquina: "Máquina", funcionario: "Funcionário", medida: "Unidade de medida" };
+  return <>{campos.map((c) => <Field key={c} label={rot[c]!} className={c === "descricao" ? "col-span-2" : ""}>
+    {c === "medida" ? <select className="field" value={v.medida ?? ""} onChange={(e) => set({ ...v, medida: e.target.value })}><option value="">—</option>{UNIDADES_MEDIDA.map((u) => <option key={u}>{u}</option>)}</select>
+      : c === "perda" ? <input className="field" type="number" min={0} step="0.1" value={v.perda ?? 0} onChange={(e) => set({ ...v, perda: Math.max(0, +e.target.value) })} />
+      : <input className="field" value={(v[c] as string | undefined) ?? ""} onChange={(e) => set({ ...v, [c]: e.target.value })} />}
+  </Field>)}
+    <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={ativo(v)} onChange={(e) => set({ ...v, ativo: e.target.checked })} />Ativo (aparece no orçamento)</label></>;
+}
+
 function salvarItem<K extends Aba>(aba: K, item: DB[K][number]) {
   const it = { ...item, id: item.id || uid() };
   update((d) => {
@@ -50,6 +61,10 @@ function Itens() {
   const db = useDB();
   const [aba, setAba] = useState<Aba>("produtos");
   const [q, setQ] = useState("");
+  const [ver, setVer] = useState<"ativos" | "inativos" | "todos">("ativos");
+  const vis = (x: { nome: string; categoria?: string; ativo?: boolean }) => match(q, `${x.nome} ${x.categoria ?? ""}`) && (ver === "todos" || (ver === "ativos") === ativo(x));
+  const alternar = (id: string) => update((d) => ({ ...d, [aba]: (d[aba] as { id: string; ativo?: boolean }[]).map((x) => (x.id === id ? { ...x, ativo: !ativo(x) } : x)) }));
+  const chave = (x: { id: string; ativo?: boolean }) => <label className="flex items-center gap-1 text-xs"><input type="checkbox" aria-label="Ativo" checked={ativo(x)} onChange={() => alternar(x.id)} />Ativo</label>;
   const [prod, setProd] = useState<Produto | null>(null);
   const [mat, setMat] = useState<Material | null>(null);
   const [acab, setAcab] = useState<Acabamento | null>(null);
@@ -73,6 +88,7 @@ function Itens() {
   return (
     <div>
       <PageHeader title="Itens" sub="Produtos, materiais, acabamentos e processos">
+        <button className="btn btn-ghost" onClick={() => { if (!confirm("Adicionar o catálogo inicial (produtos, materiais, acabamentos e processos)? Tudo entra desativado e com custo zero; itens com o mesmo nome não mudam.")) return; update(importarCatalogo); setVer("inativos"); toast.success("Catálogo adicionado. Ative os itens que você usa."); }}>Importar catálogo</button>
         <button className="btn btn-ghost" onClick={() => { if (!confirm("Cadastrar as despesas fixas e os valores de materiais da planilha TRIK? Itens com o mesmo nome terão o valor atualizado.")) return; update(importarPlanilhaTrik); toast.success("Planilha TRIK importada: 26 despesas fixas e 54 materiais"); }}>Importar planilha TRIK</button>
         <button className="btn btn-primary" onClick={novo}><Plus size={16} />Novo</button>
       </PageHeader>
@@ -80,41 +96,42 @@ function Itens() {
         {(["produtos", "materiais", "acabamentos", "processos"] as Aba[]).map((a) => (
           <button key={a} onClick={() => setAba(a)} className={`btn capitalize ${aba === a ? "btn-primary" : "btn-ghost"}`}>{a}</button>
         ))}
-        <div className="ml-auto"><Search value={q} onChange={setQ} /></div>
+        <select aria-label="Mostrar" className="field ml-auto w-auto" value={ver} onChange={(e) => setVer(e.target.value as typeof ver)}><option value="ativos">Ativos</option><option value="inativos">Desativados</option><option value="todos">Todos</option></select>
+        <div><Search value={q} onChange={setQ} /></div>
       </div>
       <div className="card-glow overflow-x-auto p-4">
         {aba === "produtos" && (
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {db.produtos.filter((p) => match(q, p.nome)).map((p) => (
+            {db.produtos.filter(vis).map((p) => (
               <div key={p.id} className="flex items-center gap-3 rounded-lg border p-3">
                 <div className="grid size-10 place-items-center rounded-lg bg-secondary text-primary"><Icone name={p.icone} /></div>
-                <span className="flex-1 font-semibold">{p.nome}</span>
+                <span className="flex-1"><span className="block font-semibold">{p.nome}</span><span className="text-xs text-muted-foreground">{p.categoria}</span>{chave(p)}</span>
                 <table><tbody><tr>{acts(() => setProd(p), p.id)}</tr></tbody></table>
               </div>
             ))}
           </div>
         )}
         {aba === "materiais" && (
-          <table className="tbl"><thead><tr><th>Material</th><th>Qtd.</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
-            {db.materiais.filter((m) => match(q, m.nome)).map((m) => (
-              <tr key={m.id}><td className="font-semibold">{m.nome}</td><td>{m.quantidade}</td><td>{brl(m.preco)} {un(m.unidade)}</td>
+          <table className="tbl"><thead><tr><th>Material</th><th>Categoria</th><th>Ativo</th><th>Qtd.</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
+            {db.materiais.filter(vis).map((m) => (
+              <tr key={m.id}><td className="font-semibold">{m.nome}</td><td className="text-xs">{m.categoria}</td><td>{chave(m)}</td><td>{m.quantidade}</td><td>{brl(m.preco)} {un(m.unidade)}</td>
                 <td className="text-xs text-muted-foreground">{nomes(m.produtos, db.produtos)}</td>{acts(() => setMat(m), m.id)}</tr>
             ))}
           </tbody></table>
         )}
         {aba === "acabamentos" && (
-          <table className="tbl"><thead><tr><th>Acabamento</th><th>Qtd.</th><th>Preço</th><th>Materiais</th><th /></tr></thead><tbody>
-            {db.acabamentos.filter((a) => match(q, a.nome)).map((a) => (
-              <tr key={a.id}><td className="font-semibold">{a.nome}</td><td>{a.quantidade}</td>
+          <table className="tbl"><thead><tr><th>Acabamento</th><th>Categoria</th><th>Ativo</th><th>Qtd.</th><th>Preço</th><th>Materiais</th><th /></tr></thead><tbody>
+            {db.acabamentos.filter(vis).map((a) => (
+              <tr key={a.id}><td className="font-semibold">{a.nome}</td><td className="text-xs">{a.categoria}</td><td>{chave(a)}</td><td>{a.quantidade}</td>
                 <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)} {un(a.modo)}</td>
                 <td className="text-xs text-muted-foreground">{nomes(a.materiais, db.materiais)}</td>{acts(() => setAcab(a), a.id)}</tr>
             ))}
           </tbody></table>
         )}
         {aba === "processos" && (
-          <table className="tbl"><thead><tr><th>Processo</th><th>Preço</th><th /></tr></thead><tbody>
-            {db.processos.filter((p) => match(q, p.nome)).map((p) => (
-              <tr key={p.id}><td className="font-semibold">{p.nome}</td><td>{brl(p.preco)} {un(p.unidade)}</td>{acts(() => setProc(p), p.id)}</tr>
+          <table className="tbl"><thead><tr><th>Processo</th><th>Setor</th><th>Ativo</th><th>Preço</th><th /></tr></thead><tbody>
+            {db.processos.filter(vis).map((p) => (
+              <tr key={p.id}><td className="font-semibold">{p.nome}</td><td className="text-xs">{p.setor ?? p.categoria}</td><td>{chave(p)}</td><td>{brl(p.preco)} {un(p.unidade)}</td>{acts(() => setProc(p), p.id)}</tr>
             ))}
           </tbody></table>
         )}
@@ -123,6 +140,7 @@ function Itens() {
       <Modal open={!!prod} onClose={() => setProd(null)} title="Produto">
         {prod && (<div className="space-y-3">
           <Field label="Nome"><input className="field" value={prod.nome} onChange={(e) => setProd({ ...prod, nome: e.target.value })} /></Field>
+          <div className="grid grid-cols-2 gap-3"><Extra v={prod} set={setProd} campos={["categoria", "descricao"]} /></div>
           <Field label="Ícone"><div className="grid grid-cols-8 gap-2">{ICONES.map((i) => (
             <button key={i} type="button" onClick={() => setProd({ ...prod, icone: i })} className={`grid size-10 place-items-center rounded-lg border ${prod.icone === i ? "border-primary bg-secondary text-primary" : ""}`}><Icone name={i} /></button>
           ))}</div></Field>
@@ -136,6 +154,7 @@ function Itens() {
           <Field label="Quantidade em estoque"><input className="field" type="number" value={mat.quantidade} onChange={(e) => setMat({ ...mat, quantidade: +e.target.value })} /></Field>
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={mat.preco} onChange={(e) => setMat({ ...mat, preco: +e.target.value })} /></Field>
           <Field label="Cobrança" className="col-span-2"><select className="field" value={mat.unidade} onChange={(e) => setMat({ ...mat, unidade: e.target.value as Material["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
+          <Extra v={mat} set={setMat} campos={["categoria", "medida", "fornecedor", "dimensoes", "perda"]} />
           <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={mat.produtos} onChange={(v) => setMat({ ...mat, produtos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!mat.nome) return; salvarItem("materiais", mat); setMat(null); }} /></div>
         </div>)}
@@ -148,6 +167,7 @@ function Itens() {
           <Field label={acab.modo === "material" ? "Fator (ex.: 0.1 = 10%)" : "Preço (R$)"}><input className="field" type="number" step="0.01" value={acab.preco} onChange={(e) => setAcab({ ...acab, preco: +e.target.value })} /></Field>
           <Field label="Cobrança" className="col-span-2"><select className="field" value={acab.modo} onChange={(e) => setAcab({ ...acab, modo: e.target.value as Acabamento["modo"] })}>
             <option value="m2">Por m²</option><option value="un">Unitário</option><option value="material">Vinculado ao preço do material</option></select></Field>
+          <Extra v={acab} set={setAcab} campos={["categoria", "medida"]} />
           <Field label="Aparece nos materiais" className="col-span-2"><Checks opts={db.materiais} value={acab.materiais} onChange={(v) => setAcab({ ...acab, materiais: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!acab.nome) return; salvarItem("acabamentos", acab); setAcab(null); }} /></div>
         </div>)}
@@ -158,6 +178,7 @@ function Itens() {
           <Field label="Nome" className="col-span-2"><input className="field" value={proc.nome} onChange={(e) => setProc({ ...proc, nome: e.target.value })} /></Field>
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={proc.preco} onChange={(e) => setProc({ ...proc, preco: +e.target.value })} /></Field>
           <Field label="Cobrança"><select className="field" value={proc.unidade} onChange={(e) => setProc({ ...proc, unidade: e.target.value as Processo["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
+          <Extra v={proc} set={setProc} campos={["setor", "maquina", "funcionario", "categoria"]} />
           <div className="col-span-2"><Save onSave={() => { if (!proc.nome) return; salvarItem("processos", proc); setProc(null); }} /></div>
         </div>)}
       </Modal>

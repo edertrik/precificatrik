@@ -2,6 +2,10 @@ import { useSyncExternalStore } from "react";
 import { normalizeTheme, type ThemeId } from "./themes";
 
 export type Unidade = "m2" | "un";
+export const UNIDADES_MEDIDA = ["un", "m", "m²", "ml (metro linear)", "cm", "mm", "kg", "g", "L", "mL", "h", "min", "serviço", "pacote", "folha", "par", "kit"] as const;
+/** Campos de cadastro opcionais; ativo ausente = ativo. medida é informativa e nunca convertida automaticamente. */
+export type CadastroExtra = { ativo?: boolean; categoria?: string; descricao?: string; fornecedor?: string; medida?: string; dimensoes?: string; perda?: number; setor?: string; maquina?: string; funcionario?: string };
+export const ativo = (x: { ativo?: boolean }) => x.ativo !== false;
 export type Pessoa = {
   id: string;
   tipo: "cliente" | "fornecedor";
@@ -14,7 +18,7 @@ export type Pessoa = {
   endereco: string;
   observacoes: string;
 };
-export type Produto = { id: string; nome: string; icone: string };
+export type Produto = { id: string; nome: string; icone: string } & CadastroExtra;
 export type Material = {
   id: string;
   nome: string;
@@ -22,7 +26,7 @@ export type Material = {
   preco: number;
   unidade: Unidade;
   produtos: string[];
-};
+} & CadastroExtra;
 export type Acabamento = {
   id: string;
   nome: string;
@@ -30,11 +34,11 @@ export type Acabamento = {
   preco: number;
   modo: Unidade | "material";
   materiais: string[];
-};
+} & CadastroExtra;
 export type Etapa = "corte" | "impressao" | "acabamento";
 export const ETAPAS: { id: Etapa; nome: string }[] = [{ id: "corte", nome: "Corte" }, { id: "impressao", nome: "Impressão" }, { id: "acabamento", nome: "Acabamento" }];
 /** tempos: minutos de mão de obra por unidade do processo (m² ou peça), por etapa. */
-export type Processo = { id: string; nome: string; preco: number; unidade: Unidade; tempos?: Partial<Record<Etapa, number>> };
+export type Processo = { id: string; nome: string; preco: number; unidade: Unidade; tempos?: Partial<Record<Etapa, number>> } & CadastroExtra;
 export type LinhaOrc = {
   id: string;
   quant: number;

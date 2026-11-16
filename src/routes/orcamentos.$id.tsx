@@ -12,7 +12,7 @@ import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { QuotePrintInterno } from "@/components/quote-print-interno";
 import { linhasReais } from "@/lib/custos-mensais";
-import { brl, dataBR, precoUnit, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { ativo, brl, dataBR, precoUnit, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -231,18 +231,18 @@ function Editor() {
           </thead>
           <tbody>
             {orc.linhas.map((l, i) => {
-              const mats = db.materiais.filter((m) => !l.produtoId || m.produtos.includes(l.produtoId));
-              const acabs = db.acabamentos.filter((a) => !l.materialId || a.materiais.includes(l.materialId));
+              const mats = db.materiais.filter((m) => (ativo(m) || m.id === l.materialId) && (!l.produtoId || m.produtos.includes(l.produtoId)));
+              const acabs = db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && (!l.materialId || a.materiais.includes(l.materialId)));
               return (
                 <tr key={l.id} className="align-top">
                   <td className="p-1 pt-3 text-center text-muted-foreground">{i + 1}</td>
                   <td className="w-16 p-1"><input className="field" type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
                   <td className="p-1"><select aria-label="Produto" className="field" value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, materialId: "", acabamentoIds: [] })}>
-                    <option value="">—</option>{db.produtos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
+                    <option value="">—</option>{db.produtos.filter((p) => ativo(p) || p.id === l.produtoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="p-1"><select aria-label="Material" className="field" value={l.materialId} onChange={(e) => setLinha(l.id, { materialId: e.target.value, acabamentoIds: [] })}>
                     <option value="">—</option>{mats.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value })}>
-                    <option value="">—</option>{db.processos.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
+                    <option value="">—</option>{db.processos.filter((p) => ativo(p) || p.id === l.processoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="w-48 p-1"><Acabs opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
                   <td className="w-20 p-1"><input aria-label="Altura" className="field text-center" type="number" step="0.01" value={l.altura} onChange={(e) => setLinha(l.id, { altura: +e.target.value })} /></td>
                   <td className="pt-3 text-muted-foreground">x</td>
