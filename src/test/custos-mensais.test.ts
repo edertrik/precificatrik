@@ -58,3 +58,14 @@ it("margem real: preço 100, custo direto 20, fixos 30% e impostos 10% → 40%; 
   expect(margemReal(c, 100, 20)).toBe(40);
   expect(margemReal(c, 50, 20)).toBe(20);
 });
+
+import { saudeFinanceira } from "@/lib/custos-mensais";
+describe("saúde financeira", () => {
+  it("mostra quanto falta para o ponto de equilíbrio", () => {
+    const s = saudeFinanceira({ mes: "2026-11", faturamento: 3000, impostos: 0, itens: [
+      { id: "a", descricao: "Aluguel", centro: "fixa", valor: 2000 }, { id: "b", descricao: "Tinta", centro: "variavel", valor: 1500 }] });
+    expect(s.pontoEquilibrio).toBe(4000);
+    expect(s.falta).toBe(1000);
+    expect(s.fixos).toBe(2000);
+  });
+});

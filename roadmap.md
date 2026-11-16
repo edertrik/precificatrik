@@ -28,3 +28,8 @@
 # Cliente no orçamento
 - [x] Buscar cliente pelo nome e cadastrar novo direto no orçamento quando não existe.
 - [x] Testar cadastro, seleção e persistência.
+
+## Integridade de preços
+- [x] Orçamento aprovado congela preços (mudança de custo não altera)
+- [ ] Composição de custos própria por produto/linha
+- [ ] Sem duplicidade de funcionário, máquina e despesas fixas

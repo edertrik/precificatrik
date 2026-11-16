@@ -42,6 +42,8 @@ export type LinhaOrc = {
   altura: number;
   largura: number;
   layout?: string;
+  /** Snapshot imutável gravado na aprovação: mudanças de cadastro não alteram o preço. */
+  congelado?: { custo: number; preco: number };
 };
 export type StatusOrc = "rascunho" | "enviado" | "aprovado" | "recusado";
 export type Orcamento = {
@@ -126,7 +128,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 const hoje = () => new Date().toISOString().slice(0, 10);
 const addDias = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
 
-function seed(): DB {
+export function seed(): DB {
   const P = (id: string, nome: string, icone: string): Produto => ({ id, nome, icone });
   const produtos = [
     P("adesivo", "Adesivo", "Sticker"),
@@ -270,6 +272,7 @@ export function percentualCustoFixo(db: DB): number {
 }
 
 export function custoLinha(db: DB, l: LinhaOrc): number {
+  if (l.congelado) return l.congelado.custo;
   const area = (l.altura || 0) * (l.largura || 0);
   const mat = db.materiais.find((m) => m.id === l.materialId);
   const proc = db.processos.find((p) => p.id === l.processoId);
@@ -287,6 +290,7 @@ export function custoLinha(db: DB, l: LinhaOrc): number {
 }
 
 export function precoUnit(db: DB, l: LinhaOrc): number {
+  if (l.congelado) return l.congelado.preco;
   const custo = custoLinha(db, l);
   const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
   const deducoes = imp / 100 + percentualCustoFixo(db);
@@ -333,4 +337,16 @@ export async function buscarCNPJ(cnpj: string) {
     endereco: [j.logradouro, j.numero, j.complemento, j.bairro, `${j.municipio}/${j.uf}`, j.cep].filter(Boolean).join(", "),
     contato: j.nome_fantasia || "",
   };
+}
+
+/** Grava custo e preço atuais em cada linha ainda não congelada. */
+export function congelarOrcamento(db: DB, o: Orcamento): Orcamento {
+  return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l) } }) };
+}
+
+/** Nova revisão editável: preserva o orçamento original e recalcula pelos cadastros atuais. */
+export function revisarOrcamento(db: DB, o: Orcamento): Orcamento {
+  const { decisao: _d, linkToken: _t, ...base } = o;
+  return { ...base, id: uid(), numero: Math.max(0, ...db.orcamentos.map((x) => x.numero)) + 1, status: "rascunho", pago: false,
+    linhas: o.linhas.map(({ congelado: _c, ...l }) => ({ ...l, id: uid() })) };
 }

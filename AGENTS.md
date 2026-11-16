@@ -38,3 +38,5 @@ use the editor.
 - Fixed-expense totals are derived in the local store when automatic costing is enabled, independently of bill installments and payment status; pricing allocates this total as a revenue percentage using the monthly sales forecast, preserving legacy manual costing until enabled.
 - Actual monthly costs use a separate month-keyed local ledger with explicit revenue and taxes; why: realized profit must not overwrite pricing markup, recurring expenses, or quote prices.
 - Quote profitability (src/lib/rentabilidade.ts) is screen-only and never changes prices or the PDF; sale-based margin is an opt-in empresa flag so existing prices stay unchanged.
+- Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
+- Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.

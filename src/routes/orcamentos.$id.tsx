@@ -10,7 +10,9 @@ import { NovoClienteModal } from "@/components/cliente-form";
 import { Button } from "@/components/ui/button";
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
-import { brl, dataBR, precoUnit, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { QuotePrintInterno } from "@/components/quote-print-interno";
+import { linhasReais } from "@/lib/custos-mensais";
+import { brl, dataBR, precoUnit, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -33,6 +35,7 @@ function Editor() {
   const db = useDB();
   const nav = useNavigate();
   const [orc, setOrc] = useState<Orcamento | null>(null);
+  const [interno, setInterno] = useState(false);
   const [buscaCliente, setBuscaCliente] = useState("");
   const [novoCliente, setNovoCliente] = useState<{ aberto: boolean; nome: string }>({ aberto: false, nome: "" });
 
@@ -58,8 +61,9 @@ function Editor() {
     ver({ data: { token } }).then((r) => {
       if (!r?.decisao || !r.decididoEm) return;
       const decisao = { status: r.decisao, em: r.decididoEm, nome: r.nome ?? "", comentario: r.comentario ?? undefined };
-      setOrc((o) => (o ? { ...o, status: r.decisao!, decisao } : o));
-      update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.linkToken === token ? { ...x, status: r.decisao!, decisao } : x)) }));
+      const fix = (d: typeof db, x: Orcamento) => { const n = { ...x, status: r.decisao!, decisao }; return r.decisao === "aprovado" ? congelarOrcamento(d, n) : n; };
+      setOrc((o) => (o ? fix(db, o) : o));
+      update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.linkToken === token ? fix(d, x) : x)) }));
       toast.info(`Cliente ${r.decisao === "aprovado" ? "aprovou" : "recusou"} o orçamento`);
     }).catch(() => undefined);
   }, [token, decidido, ver]);
@@ -80,7 +84,7 @@ function Editor() {
 
   const salvar = (status = orc.status) => {
     if (!orc.clienteId) { toast.error("Selecione o cliente"); return false; }
-    const o = { ...orc, status };
+    const o = status === "aprovado" ? congelarOrcamento(db, { ...orc, status }) : { ...orc, status };
     update((d) => ({ ...d, orcamentos: d.orcamentos.some((x) => x.id === o.id) ? d.orcamentos.map((x) => (x.id === o.id ? o : x)) : [...d.orcamentos, o] }));
     setOrc(o);
     if (id === "novo") nav({ to: "/orcamentos/$id", params: { id: o.id }, replace: true });
@@ -129,6 +133,14 @@ function Editor() {
     window.open(`https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(txt)}`, "_blank");
   };
 
+  const whatsappInterno = () => {
+    if (!salvar()) return;
+    const reais = linhasReais(db, orc);
+    const txt = `*USO INTERNO* - Orçamento #${orc.numero}\n` + orc.linhas.map((l, i) => { const r = reais[i]!;
+      return `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} - real ${brl(r.preco)} (fixo ${brl(r.fixo)}) - margem ${r.margem === null ? "—" : r.margem.toLocaleString("pt-BR") + "%"}`; }).join("\n");
+    window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank");
+  };
+
   return (
     <div>
       <PageHeader title={`Orçamento #${orc.numero}`} sub={`Status: ${orc.status}`}>
@@ -140,10 +152,17 @@ function Editor() {
           await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>(".quote-print img")).map((img) => img.decode().catch(() => undefined)));
           window.print();
         }}><Printer size={16} />PDF</Button>
+        <Button variant="outline" title="Preço real e margem real — só para você" onClick={() => {
+          if (!salvar()) return;
+          setInterno(true);
+          setTimeout(() => { window.print(); setInterno(false); }, 50);
+        }}><Printer size={16} />PDF interno</Button>
+        <button className="btn btn-ghost" title="Envia para você, com margem real" onClick={whatsappInterno}><MessageCircle size={16} />WhatsApp interno</button>
+        {orc.status === "aprovado" && <button className="btn btn-ghost" title="Cria uma cópia editável e preserva esta versão" onClick={() => { const r = revisarOrcamento(db, orc); update((d) => ({ ...d, orcamentos: [...d.orcamentos, r] })); nav({ to: "/orcamentos/$id", params: { id: r.id } }); toast.success(`Revisão #${r.numero} criada`); }}><Plus size={16} />Nova revisão</button>}
         {orc.status !== "aprovado" && !orc.decisao && <button className="btn btn-primary" onClick={() => salvar("aprovado") && toast.success("Aprovado! Virou pedido em contas a receber")}><CheckCircle2 size={16} />Aprovar</button>}
       </PageHeader>
 
-      <QuotePrint db={db} orc={orc} />
+      {interno ? <QuotePrintInterno db={db} orc={orc} /> : <QuotePrint db={db} orc={orc} />}
 
       {orc.decisao && <div className={`card-glow no-print mb-4 p-4 ${orc.decisao.status === "aprovado" ? "border-primary" : "border-destructive"}`}>
         <strong>{orc.decisao.status === "aprovado" ? "Aprovado" : "Recusado"} pelo cliente</strong> em {new Date(orc.decisao.em).toLocaleString("pt-BR")} por {orc.decisao.nome}

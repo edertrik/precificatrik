@@ -1,4 +1,4 @@
-import { round2, type CustoMensal, type DB } from "./store";
+import { custoLinha, precoUnit, round2, type CustoMensal, type DB, type Orcamento } from "./store";
 
 export function novoCustoMensal(db: DB, mes: string): CustoMensal {
   return { mes, faturamento: 0, impostos: 0, itens: db.contas.map((c) => ({ id: c.id, descricao: c.descricao, centro: c.centro ?? "variavel", valor: 0 })) };
@@ -54,4 +54,21 @@ export function margemReal(custo: CustoMensal, preco: number, custoDireto: numbe
   const r = resultadoMensal(custo);
   const restante = preco - custoDireto - preco * (r.fixos + custo.impostos) / custo.faturamento;
   return round2(restante / preco * 100);
+}
+
+/** Preço real e margem real de cada linha do orçamento, pelo lançamento do mês da data do orçamento. Uso interno. */
+export function linhasReais(db: DB, orc: Orcamento) {
+  const custo = db.custosMensais?.find((c) => c.mes === orc.data.slice(0, 7));
+  return orc.linhas.map((l) => {
+    const fixo = precoUnit(db, l);
+    const preco = custo?.precosReais?.[l.id] ?? fixo;
+    return { id: l.id, fixo, preco, total: round2(preco * l.quant), margem: custo ? margemReal(custo, preco, custoLinha(db, l)) : null };
+  });
+}
+
+/** Resumo de saúde financeira de um mês lançado. */
+export function saudeFinanceira(custo: CustoMensal) {
+  const r = resultadoMensal(custo);
+  const pe = pontoEquilibrio(custo);
+  return { faturamento: custo.faturamento, fixos: r.fixos, lucro: r.lucro, margem: r.margem, pontoEquilibrio: pe, falta: pe === null ? null : round2(Math.max(0, pe - custo.faturamento)) };
 }
