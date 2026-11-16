@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/components/kit";
 import { importarPlanilhaTrik } from "@/lib/planilha-trik";
 import { importarCatalogo } from "@/lib/catalogo";
+import { aplicarPrecosReferencia } from "@/lib/precos-referencia";
 import { Button } from "@/components/ui/button";
 import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
 
@@ -90,6 +91,7 @@ function Itens() {
     <div>
       <PageHeader title="Itens" sub="Produtos, materiais, acabamentos e processos">
         <Button variant="outline" onClick={() => { update(importarCatalogo); setVer("todos"); toast.success("Catálogo completo. Custos e itens existentes preservados."); }}>Completar catálogo</Button>
+        <Button variant="outline" onClick={() => { if (!confirm("Preencher materiais sem preço com custos estimados de referência (SC)? Preços já informados não mudam.")) return; let n = 0; update((d) => { const r = aplicarPrecosReferencia(importarCatalogo(d)); n = r.preenchidos; return r.db; }); toast.success(`${n} materiais receberam preço de referência. Confira com seus fornecedores.`); }}>Preços de referência SC</Button>
         <button className="btn btn-ghost" onClick={() => { if (!confirm("Cadastrar as despesas fixas e os valores de materiais da planilha TRIK? Itens com o mesmo nome terão o valor atualizado.")) return; update(importarPlanilhaTrik); toast.success("Planilha TRIK importada: 26 despesas fixas e 54 materiais"); }}>Importar planilha TRIK</button>
         <button className="btn btn-primary" onClick={novo}><Plus size={16} />Novo</button>
       </PageHeader>
