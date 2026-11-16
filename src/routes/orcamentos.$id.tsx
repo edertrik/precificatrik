@@ -174,12 +174,12 @@ function Editor() {
               <UserPlus size={16} />Cadastrar novo cliente
             </button>
           </div>
-          <div className="mt-2 max-h-40 overflow-y-auto rounded-md border">
+          {buscaCliente.trim() && <div className="mt-2 max-h-40 overflow-y-auto rounded-md border">
             {clientesFiltrados.map((p) => (
               <button
                 key={p.id}
                 type="button"
-                onClick={() => setOrc({ ...orc, clienteId: p.id })}
+                onClick={() => { setOrc({ ...orc, clienteId: p.id }); setBuscaCliente(""); }}
                 className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted ${p.id === orc.clienteId ? "bg-primary/10 font-semibold text-primary" : ""}`}
               >
                 <span>{p.nome}</span>
@@ -191,8 +191,17 @@ function Editor() {
                 {buscaCliente.trim() ? <>Nenhum cliente com “{buscaCliente.trim()}”.</> : "Nenhum cliente cadastrado ainda."} Use <strong>Cadastrar novo cliente</strong>.
               </p>
             )}
-          </div>
-          {cliente && <p className="mt-1 text-xs text-muted-foreground">Cliente do orçamento: <strong className="text-foreground">{cliente.nome}</strong></p>}
+          </div>}
+          {cliente && <div className="mt-3 space-y-1 border-t pt-3 text-sm" aria-label="Dados do cliente selecionado">
+            <p className="font-semibold text-foreground">{cliente.nome}</p>
+            {cliente.documento && <p className="text-muted-foreground">{cliente.pf ? "CPF" : "CNPJ"}: {cliente.documento}</p>}
+            {cliente.contato && <p>Contato: {cliente.contato}</p>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {cliente.telefone && <a className="break-all text-primary underline" href={`tel:${cliente.telefone.replace(/\D/g, "")}`}>{cliente.telefone}</a>}
+              {cliente.email && <a className="break-all text-primary underline" href={`mailto:${cliente.email}`}>{cliente.email}</a>}
+            </div>
+            {cliente.endereco && <p className="text-muted-foreground">{cliente.endereco}</p>}
+          </div>}
         </Field>
         <Field label="Data"><input type="date" className="field" value={orc.data} onChange={(e) => setOrc({ ...orc, data: e.target.value })} /></Field>
       </div>
