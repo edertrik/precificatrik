@@ -27,8 +27,8 @@ export function Field({ label, children, className = "" }: { label: string; chil
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/30 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className={`card-glow mt-10 w-full ${wide ? "max-w-3xl" : "max-w-lg"} p-6`} onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-foreground/30 p-4 backdrop-blur-sm">
+      <div className={`card-glow mt-10 w-full ${wide ? "max-w-3xl" : "max-w-lg"} p-6`}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button className="btn btn-ghost px-2" onClick={onClose} aria-label="Fechar"><X size={16} /></button>

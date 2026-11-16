@@ -37,3 +37,6 @@
 - [x] Corrigir catálogo completo por categoria, preservar custos e exibir todos os cadastros.
 - [x] Manter somente os 21 produtos solicitados com ícones próprios, preservando os demais cadastros.
 - [x] Planilha TRIK-B: depreciação de equipamentos, valor da hora automático, novas despesas fixas
+
+# Uso das telas
+- [x] Popups só fecham por Salvar, Cancelar ou x de fechar; clicar fora mantém a caixa aberta.
