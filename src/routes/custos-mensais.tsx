@@ -4,6 +4,8 @@ import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, PageHeader } from "@/components/kit";
 import { brl, custoLinha, precoUnit, subtotal, totalOrc, uid, update, useDB, type CustoMensal, type CentroDespesa } from "@/lib/store";
+import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
+import { toast } from "sonner";
 import { alertasMensais, impactoMensal, margemReal, pontoEquilibrio, novoCustoMensal, resultadoMensal, salvarCustoMensal } from "@/lib/custos-mensais";
 
 export const Route = createFileRoute("/custos-mensais")({
@@ -48,7 +50,7 @@ function CustosMensais() {
     </section>
     <div className="grid gap-8 lg:grid-cols-2">
       {(["fixa", "variavel"] as CentroDespesa[]).map((centro) => <section key={centro} className="min-w-0">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{centro === "fixa" ? "Custos fixos" : "Custos variáveis"}</h2><Button variant="outline" onClick={() => salvar({ ...custo, itens: [...custo.itens, { id: uid(), descricao: "", centro, valor: 0 }] })}><Plus size={16} />Adicionar item</Button></div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">{centro === "fixa" ? "Custos fixos" : "Custos variáveis"}</h2>{centro === "variavel" && <Button variant="secondary" title="Comissão, embalagem, inadimplência… Materiais ficam de fora: já são cobrados em cada item." onClick={() => { if (!confirm(`Importar ${DESPESAS_VARIAVEIS_TRIK.length} despesas variáveis da planilha para este mês? Elas também passam a entrar no preço dos itens (orçamentos aprovados não mudam).`)) return; update((d) => importarVariaveisTrik(d, mes)); toast.success("Despesas variáveis importadas e preços atualizados"); }}>Importar da planilha</Button>}<Button variant="outline" onClick={() => salvar({ ...custo, itens: [...custo.itens, { id: uid(), descricao: "", centro, valor: 0 }] })}><Plus size={16} />Adicionar item</Button></div>
         {!custo.itens.some((i) => i.centro === centro) && <p className="text-sm text-muted-foreground">Nenhum item neste mês.</p>}
         {custo.itens.filter((i) => i.centro === centro).map((item) => <div key={item.id} className="mb-4 flex items-end gap-2 border-b pb-4">
           <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-2">

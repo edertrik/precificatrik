@@ -1,4 +1,4 @@
-import { custoLinha, percentualCustoFixo, round2, totalItens, totalOrc, type DB, type Orcamento } from "./store";
+import { custoLinha, percentualCustoFixo, percentualVariaveis, round2, totalItens, totalOrc, type DB, type Orcamento } from "./store";
 
 /** Lucro estimado de um orçamento: total menos custos diretos, impostos, rateio fixo, taxa de pagamento e comissão. */
 export function rentabilidadeOrc(db: DB, o: Orcamento) {
@@ -13,6 +13,7 @@ export function rentabilidadeOrc(db: DB, o: Orcamento) {
   const taxaPct = forma ? Math.max(0, db.empresa.taxasPagamento?.[forma] ?? 0) : 0;
   const taxaPagamento = round2(total * taxaPct / 100);
   const comissao = round2(total * Math.max(0, db.empresa.comissao ?? 0) / 100);
-  const lucro = round2(total - entrega - custoDireto - impostos - custoFixo - taxaPagamento - comissao);
-  return { total, custoDireto, entrega, impostos, custoFixo, taxaPagamento, taxaPct, comissao, lucro, margem: total > 0 ? round2(lucro / total * 100) : null };
+  const despesasVariaveis = round2(itens * percentualVariaveis(db));
+  const lucro = round2(total - entrega - custoDireto - impostos - custoFixo - taxaPagamento - comissao - despesasVariaveis);
+  return { total, custoDireto, entrega, impostos, custoFixo, taxaPagamento, taxaPct, comissao, despesasVariaveis, lucro, margem: total > 0 ? round2(lucro / total * 100) : null };
 }

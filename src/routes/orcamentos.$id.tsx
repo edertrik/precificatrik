@@ -346,7 +346,7 @@ function LayoutBtn({ value, onChange }: { value?: string | undefined; onChange: 
 function Rentabilidade({ db, orc }: { db: Parameters<typeof rentabilidadeOrc>[0]; orc: Orcamento }) {
   const r = rentabilidadeOrc(db, orc);
   const baixo = r.margem !== null && r.margem < db.empresa.margem * (db.empresa.margemSobreVenda ? 1 : 0.5);
-  const linhas: [string, number][] = [["Materiais, processos e acabamentos", r.custoDireto], ["Entrega", r.entrega], ["Impostos", r.impostos], ["Rateio do custo fixo", r.custoFixo], [`Taxa ${orc.pagamento?.forma || "de pagamento"} (${r.taxaPct}%)`, r.taxaPagamento], ["Comissão", r.comissao]];
+  const linhas: [string, number][] = [["Materiais, processos e acabamentos", r.custoDireto], ["Entrega", r.entrega], ["Impostos", r.impostos], ["Rateio do custo fixo", r.custoFixo], [`Taxa ${orc.pagamento?.forma || "de pagamento"} (${r.taxaPct}%)`, r.taxaPagamento], ["Comissão", r.comissao], ["Despesas variáveis sobre a venda", r.despesasVariaveis]];
   return (
     <section aria-label="Lucro estimado" className="card-glow no-print mt-4 p-4">
       <h2 className="mb-1 font-semibold">Lucro estimado deste orçamento</h2>

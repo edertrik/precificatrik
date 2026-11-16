@@ -67,7 +67,7 @@ export const TIPOS_ENTREGA = ["Retirada balcão", "Entrega motoboy", "Correios",
 export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 export type Parcela = { vencimento: string; valor: number; paga: boolean };
 export type CentroDespesa = "fixa" | "variavel";
-export type ItemCustoMensal = { id: string; descricao: string; centro: CentroDespesa; valor: number };
+export type ItemCustoMensal = { id: string; descricao: string; centro: CentroDespesa; valor: number; /** Percentual sobre o faturamento quando importado da planilha. */ percentual?: number };
 export type CustoMensal = { mes: string; faturamento: number; impostos: number; itens: ItemCustoMensal[]; /** Preço real praticado por linha de orçamento (id da linha), só para análise. */ precosReais?: Record<string, number> };
 export type ContaPagar = {
   id: string;
@@ -107,6 +107,8 @@ export type Empresa = {
   taxasPagamento?: Partial<Record<FormaPagamento, number>>;
   /** Comissão de venda (%) sobre o total. */
   comissao?: number;
+  /** Despesas variáveis sobre a venda (% do preço), sem materiais — esses já entram no custo do item. */
+  despesasVariaveis?: { nome: string; percentual: number }[];
 };
 
 export type DB = {
@@ -267,7 +269,7 @@ function sincronizarCustos(db: DB): DB {
 export function percentualCustoFixo(db: DB): number {
   const previsto = db.empresa.faturamentoPrevistoMensal || 0;
   const custo = Math.max(0, db.empresa.custoFixoMensal || 0);
-  const impostos = db.impostos.reduce((s, i) => s + i.percentual, 0) / 100;
+  const impostos = db.impostos.reduce((s, i) => s + i.percentual, 0) / 100 + percentualVariaveis(db);
   return previsto > 0 && custo / previsto + impostos < 1 ? custo / previsto : 0;
 }
 
@@ -293,7 +295,7 @@ export function precoUnit(db: DB, l: LinhaOrc): number {
   if (l.congelado) return l.congelado.preco;
   const custo = custoLinha(db, l);
   const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
-  const deducoes = imp / 100 + percentualCustoFixo(db);
+  const deducoes = imp / 100 + percentualCustoFixo(db) + percentualVariaveis(db);
   if (db.empresa.margemSobreVenda) {
     const total = deducoes + db.empresa.margem / 100;
     if (total < 1) return round2(custo / (1 - total));
@@ -349,4 +351,9 @@ export function revisarOrcamento(db: DB, o: Orcamento): Orcamento {
   const { decisao: _d, linkToken: _t, ...base } = o;
   return { ...base, id: uid(), numero: Math.max(0, ...db.orcamentos.map((x) => x.numero)) + 1, status: "rascunho", pago: false,
     linhas: o.linhas.map(({ congelado: _c, ...l }) => ({ ...l, id: uid() })) };
+}
+
+/** Soma das despesas variáveis sobre a venda, como fração (0,02 = 2%). */
+export function percentualVariaveis(db: DB): number {
+  return (db.empresa.despesasVariaveis ?? []).reduce((s, d) => s + Math.max(0, d.percentual), 0) / 100;
 }

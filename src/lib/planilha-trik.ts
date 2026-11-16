@@ -46,3 +46,20 @@ export function importarPlanilhaTrik(d: DB, hoje = new Date()): DB {
   }
   return { ...d, contas, materiais, empresa: { ...d.empresa, custoFixoAutomatico: true, faturamentoPrevistoMensal: d.empresa.faturamentoPrevistoMensal || 53000 } };
 }
+
+/** Despesas variáveis da aba PRECIFICAÇÃO (% sobre a venda). Lucro, custo fixo e impostos (DAS) ficam de fora:
+ * já estão na margem, no rateio e na lista de impostos. Materiais não entram: são cobrados em cada item. */
+export const DESPESAS_VARIAVEIS_TRIK: [string, number][] = [
+  ["Comissão", 1], ["Embalagem", 0.05], ["Inadimplência", 1], ["Verba de propaganda", 0], ["Despesas financeiras", 0],
+];
+
+export function importarVariaveisTrik(d: DB, mes: string): DB {
+  const despesasVariaveis = DESPESAS_VARIAVEIS_TRIK.map(([nome, percentual]) => ({ nome, percentual }));
+  const lista = d.custosMensais ?? [];
+  const atual = lista.find((c) => c.mes === mes) ?? { mes, faturamento: 0, impostos: 0, itens: [] };
+  const fora = new Set(DESPESAS_VARIAVEIS_TRIK.map(([n]) => norm(n)));
+  const itens = [...atual.itens.filter((i) => !(i.centro === "variavel" && fora.has(norm(i.descricao)))),
+    ...despesasVariaveis.map((v) => ({ id: uid(), descricao: v.nome, centro: "variavel" as const, percentual: v.percentual, valor: Math.round(atual.faturamento * v.percentual) / 100 }))];
+  // comissão passa a ser despesa variável do preço; zera o campo separado para não descontar duas vezes no lucro estimado
+  return { ...d, empresa: { ...d.empresa, despesasVariaveis, comissao: 0 }, custosMensais: [...lista.filter((c) => c.mes !== mes), { ...atual, itens }] };
+}

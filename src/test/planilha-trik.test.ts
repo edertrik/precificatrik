@@ -17,3 +17,21 @@ describe("importação da planilha TRIK", () => {
     expect(ads[0]).toMatchObject({ preco: 13, unidade: "m2" });
   });
 });
+
+import { importarVariaveisTrik } from "@/lib/planilha-trik";
+import { seed as seedDB, precoUnit as pu, congelarOrcamento as cg } from "@/lib/store";
+describe("despesas variáveis da planilha", () => {
+  it("importa 2,05% sem materiais, sobe o preço dos itens e não altera aprovados", () => {
+    const db0 = { ...seedDB(), custosMensais: [{ mes: "2026-11", faturamento: 10000, impostos: 0, itens: [] }] };
+    const linha = db0.orcamentos[2]!.linhas[0]!;
+    const aprovado = cg(db0, db0.orcamentos[0]!);
+    const db1 = importarVariaveisTrik(db0, "2026-11");
+    const itens = db1.custosMensais!.find((c) => c.mes === "2026-11")!.itens;
+    expect(itens.reduce((s, i) => s + i.valor, 0)).toBe(205);
+    expect(itens.some((i) => /material|lona|tinta/i.test(i.descricao))).toBe(false);
+    expect(pu(db1, linha)).toBeGreaterThan(pu(db0, linha));
+    expect(pu(db1, aprovado.linhas[0]!)).toBe(pu(db0, aprovado.linhas[0]!));
+    expect(db1.empresa.comissao).toBe(0);
+    expect(importarVariaveisTrik(db1, "2026-11").custosMensais![0]!.itens.length).toBe(itens.length);
+  });
+});
