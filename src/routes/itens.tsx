@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/components/kit";
+import { importarPlanilhaTrik } from "@/lib/planilha-trik";
 import { brl, uid, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
 
 export const Route = createFileRoute("/itens")({
@@ -72,6 +73,7 @@ function Itens() {
   return (
     <div>
       <PageHeader title="Itens" sub="Produtos, materiais, acabamentos e processos">
+        <button className="btn btn-ghost" onClick={() => { if (!confirm("Cadastrar as despesas fixas e os valores de materiais da planilha TRIK? Itens com o mesmo nome terão o valor atualizado.")) return; update(importarPlanilhaTrik); toast.success("Planilha TRIK importada: 26 despesas fixas e 54 materiais"); }}>Importar planilha TRIK</button>
         <button className="btn btn-primary" onClick={novo}><Plus size={16} />Novo</button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap gap-2">
