@@ -36,3 +36,4 @@
 - [x] Catálogo inicial (desativado) + campos de cadastro e ativar/desativar
 - [x] Corrigir catálogo completo por categoria, preservar custos e exibir todos os cadastros.
 - [x] Manter somente os 21 produtos solicitados com ícones próprios, preservando os demais cadastros.
+- [x] Planilha TRIK-B: depreciação de equipamentos, valor da hora automático, novas despesas fixas

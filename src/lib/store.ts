@@ -87,6 +87,7 @@ export type ContaPagar = {
   /** Já cobrada pela mão de obra dos processos: fica fora do rateio fixo para não cobrar duas vezes. */
   apropriada?: boolean;
 };
+export type Equipamento = { id: string; nome: string; valorCompra: number; vidaUtilMeses: number; residual: number };
 export type Funcionario = { id: string; nome: string; custoHora: number };
 export type Imposto = { id: string; nome: string; percentual: number };
 export type Empresa = {
@@ -121,6 +122,11 @@ export type Empresa = {
   valorHora?: number;
   /** Despesas variáveis sobre a venda (% do preço), sem materiais — esses já entram no custo do item. */
   despesasVariaveis?: { nome: string; percentual: number }[];
+  /** Equipamentos para depreciação mensal (entra no valor da hora). */
+  equipamentos?: Equipamento[];
+  /** Horas produtivas por mês; com valorHoraAutomatico, valor da hora = (despesas apropriadas + depreciação) / horas. */
+  horasProdutivas?: number;
+  valorHoraAutomatico?: boolean;
 };
 
 export type DB = {
@@ -277,10 +283,20 @@ export function resetDemo() {
 export const despesasFixasMensais = (db: DB) => round2(db.contas.reduce((s, c) =>
   s + (c.centro === "fixa" && !c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
 
+export const depreciacaoEquip = (e: Equipamento) => e.vidaUtilMeses > 0 ? Math.max(0, e.valorCompra - e.residual) / e.vidaUtilMeses : 0;
+export const depreciacaoMensal = (db: DB) => round2((db.empresa.equipamentos ?? []).reduce((s, e) => s + depreciacaoEquip(e), 0));
+export const despesasApropriadas = (db: DB) => round2(db.contas.reduce((s, c) => s + (c.centro === "fixa" && c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
+/** Valor da hora: despesas já marcadas como mão de obra + depreciação, divididas pelas horas produtivas. Fora do rateio fixo, sem cobrança dupla. */
+export function valorHoraCalculado(db: DB): number | null {
+  const h = db.empresa.horasProdutivas || 0;
+  return h > 0 ? round2((despesasApropriadas(db) + depreciacaoMensal(db)) / h) : null;
+}
+
 function sincronizarCustos(db: DB): DB {
-  return db.empresa.custoFixoAutomatico
-    ? { ...db, empresa: { ...db.empresa, custoFixoMensal: despesasFixasMensais(db) } }
-    : db;
+  let empresa = db.empresa.custoFixoAutomatico ? { ...db.empresa, custoFixoMensal: despesasFixasMensais(db) } : db.empresa;
+  const vh = empresa.valorHoraAutomatico ? valorHoraCalculado(db) : null;
+  if (vh !== null) empresa = { ...empresa, valorHora: vh };
+  return empresa === db.empresa ? db : { ...db, empresa };
 }
 
 export function percentualCustoFixo(db: DB): number {

@@ -44,3 +44,4 @@ use the editor.
 - Labour per process step (Processo.tempos minutes × empresa.valorHora) is part of custoLinha; fixed expenses flagged apropriada are excluded from the fixed-cost allocation; why: avoid charging payroll twice.
 - Complete the inactive starter catalog on local-store hydration using name and category as its identity, adopting uncategorized legacy rows without repricing them; why: every requested category must remain available without losing existing data.
 - Version product-list cleanup independently of other catalog migrations; why: replacing products must preserve material, finish and process records and retained product IDs.
+- Hourly labour rate can be derived (empresa.valorHoraAutomatico): fixed expenses flagged apropriada + equipment depreciation (empresa.equipamentos) divided by empresa.horasProdutivas; why: the same costs must not also enter the revenue-based fixed allocation.
