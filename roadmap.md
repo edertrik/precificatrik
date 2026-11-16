@@ -24,3 +24,7 @@
 - [x] Lucro estimado por orçamento, só na tela.
 - [x] Alertas mensais: fixas acima do faturamento, abaixo do ponto de equilíbrio, margem negativa.
 - [x] Preço real por item e margem real na tela de custos, sem alterar preços fixos.
+
+# Cliente no orçamento
+- [x] Buscar cliente pelo nome e cadastrar novo direto no orçamento quando não existe.
+- [x] Testar cadastro, seleção e persistência.

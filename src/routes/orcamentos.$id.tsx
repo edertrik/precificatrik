@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save, Sparkles, Link2 } from "lucide-react";
+import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save, Sparkles, Link2, Search as SearchIcon, UserPlus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { companyDetails } from "@/lib/company";
 import { gerarDescricao, compartilharOrcamento, verOrcamento } from "@/lib/orcamento-online.functions";
 import { toast } from "sonner";
-import { Field, PageHeader } from "@/components/kit";
+import { Field, PageHeader, match } from "@/components/kit";
+import { NovoClienteModal } from "@/components/cliente-form";
 import { Button } from "@/components/ui/button";
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
@@ -32,6 +33,8 @@ function Editor() {
   const db = useDB();
   const nav = useNavigate();
   const [orc, setOrc] = useState<Orcamento | null>(null);
+  const [buscaCliente, setBuscaCliente] = useState("");
+  const [novoCliente, setNovoCliente] = useState<{ aberto: boolean; nome: string }>({ aberto: false, nome: "" });
 
   useEffect(() => {
     if (orc) return;
@@ -71,6 +74,9 @@ function Editor() {
   const pag = orc.pagamento ?? { forma: "" as const, entrada: 0 };
   const ent = orc.entrega ?? { tipo: "" as const, valor: 0 };
   const cliente = db.pessoas.find((p) => p.id === orc.clienteId);
+  const clientesFiltrados = db.pessoas
+    .filter((p) => p.tipo === "cliente")
+    .filter((p) => match(buscaCliente, p.nome, p.documento, p.telefone, p.email, p.contato));
 
   const salvar = (status = orc.status) => {
     if (!orc.clienteId) { toast.error("Selecione o cliente"); return false; }
@@ -157,10 +163,40 @@ function Editor() {
 
       <div className="card-glow no-print mb-4 grid gap-3 p-4 sm:grid-cols-3">
         <Field label="Cliente" className="sm:col-span-2">
-          <select className="field" value={orc.clienteId} onChange={(e) => setOrc({ ...orc, clienteId: e.target.value })}>
-            <option value="">Selecione...</option>
-            {db.pessoas.filter((p) => p.tipo === "cliente").map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-          </select>
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-[200px] flex-1">
+              <SearchIcon size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <input
+                className="field pl-8"
+                placeholder="Buscar cliente pelo nome..."
+                aria-label="Buscar cliente"
+                value={buscaCliente}
+                onChange={(e) => setBuscaCliente(e.target.value)}
+              />
+            </div>
+            <button className="btn btn-primary whitespace-nowrap" onClick={() => setNovoCliente({ aberto: true, nome: buscaCliente.trim() })}>
+              <UserPlus size={16} />Cadastrar novo cliente
+            </button>
+          </div>
+          <div className="mt-2 max-h-40 overflow-y-auto rounded-md border">
+            {clientesFiltrados.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setOrc({ ...orc, clienteId: p.id })}
+                className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm hover:bg-muted ${p.id === orc.clienteId ? "bg-primary/10 font-semibold text-primary" : ""}`}
+              >
+                <span>{p.nome}</span>
+                <span className="truncate text-xs text-muted-foreground">{p.telefone || p.documento}</span>
+              </button>
+            ))}
+            {!clientesFiltrados.length && (
+              <p className="px-3 py-2 text-sm text-muted-foreground">
+                {buscaCliente.trim() ? <>Nenhum cliente com “{buscaCliente.trim()}”.</> : "Nenhum cliente cadastrado ainda."} Use <strong>Cadastrar novo cliente</strong>.
+              </p>
+            )}
+          </div>
+          {cliente && <p className="mt-1 text-xs text-muted-foreground">Cliente do orçamento: <strong className="text-foreground">{cliente.nome}</strong></p>}
         </Field>
         <Field label="Data"><input type="date" className="field" value={orc.data} onChange={(e) => setOrc({ ...orc, data: e.target.value })} /></Field>
       </div>
@@ -235,6 +271,16 @@ function Editor() {
         </div>
       </div>
       <Rentabilidade db={db} orc={orc} />
+
+      <NovoClienteModal
+        open={novoCliente.aberto}
+        nomeInicial={novoCliente.nome}
+        onClose={() => setNovoCliente({ aberto: false, nome: "" })}
+        onSalvo={(p) => {
+          setOrc((o) => (o ? { ...o, clienteId: p.id } : o));
+          setBuscaCliente("");
+        }}
+      />
     </div>
   );
 }
