@@ -4,8 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/components/kit";
 import { importarPlanilhaTrik } from "@/lib/planilha-trik";
-import { importarCatalogo } from "@/lib/catalogo";
-import { aplicarPrecosReferencia } from "@/lib/precos-referencia";
+import { ABAS, aplicarImport, linhasExport, type Linha } from "@/lib/itens-excel";
 import { Button } from "@/components/ui/button";
 import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
 
@@ -59,6 +58,40 @@ function salvarItem<K extends Aba>(aba: K, item: DB[K][number]) {
   toast.success("Item salvo");
 }
 
+async function exportar(d: DB) {
+  const ExcelJS = (await import("exceljs")).default;
+  const wb = new ExcelJS.Workbook();
+  for (const { aba, nome, colunas } of ABAS) {
+    const ws = wb.addWorksheet(nome);
+    ws.columns = colunas.map((c) => ({ header: c, key: c, width: c === "nome" ? 34 : c === "id" ? 14 : 14 }));
+    ws.getRow(1).font = { bold: true };
+    linhasExport(d, aba).forEach((l) => ws.addRow(l));
+  }
+  const buf = await wb.xlsx.writeBuffer();
+  const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  const a = document.createElement("a"); a.href = url; a.download = "itens.xlsx"; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function importar(f: File) {
+  try {
+    const ExcelJS = (await import("exceljs")).default;
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await f.arrayBuffer());
+    const dados: Record<string, Linha[]> = {};
+    for (const { aba, nome } of ABAS) {
+      const ws = wb.getWorksheet(nome); if (!ws) continue;
+      const cab = (ws.getRow(1).values as unknown[]).map((v) => String(v ?? "").trim().toLowerCase());
+      const linhas: Linha[] = [];
+      ws.eachRow((r, n) => { if (n === 1) return; const l: Linha = {}; (r.values as unknown[]).forEach((v, i) => { if (cab[i]) l[cab[i]!] = (v && typeof v === "object" && "result" in v ? (v as { result: never }).result : v) as never; }); linhas.push(l); });
+      dados[aba] = linhas;
+    }
+    let r = { atualizados: 0, novos: 0 };
+    update((d) => { const x = aplicarImport(d, dados, uid); r = x; return x.db; });
+    toast.success(`Importado: ${r.atualizados} itens atualizados, ${r.novos} novos`);
+  } catch { toast.error("Não consegui ler a planilha. Use o arquivo exportado por aqui."); }
+}
+
 function Itens() {
   const db = useDB();
   const [aba, setAba] = useState<Aba>("produtos");
@@ -90,8 +123,8 @@ function Itens() {
   return (
     <div>
       <PageHeader title="Itens" sub="Produtos, materiais, acabamentos e processos">
-        <Button variant="outline" onClick={() => { update(importarCatalogo); setVer("todos"); toast.success("Catálogo completo. Custos e itens existentes preservados."); }}>Completar catálogo</Button>
-        <Button variant="outline" onClick={() => { if (!confirm("Preencher materiais sem preço com custos estimados de referência (SC)? Preços já informados não mudam.")) return; let n = 0; update((d) => { const r = aplicarPrecosReferencia(importarCatalogo(d)); n = r.preenchidos; return r.db; }); toast.success(`${n} materiais receberam preço de referência. Confira com seus fornecedores.`); }}>Preços de referência SC</Button>
+        <Button variant="outline" onClick={() => exportar(db)}>Exportar Excel</Button>
+        <label className="btn btn-ghost cursor-pointer">Importar Excel<input type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importar(f); }} /></label>
         <button className="btn btn-ghost" onClick={() => { if (!confirm("Cadastrar as despesas fixas e os valores de materiais da planilha TRIK? Itens com o mesmo nome terão o valor atualizado.")) return; update(importarPlanilhaTrik); toast.success("Planilha TRIK importada: 26 despesas fixas e 54 materiais"); }}>Importar planilha TRIK</button>
         <button className="btn btn-primary" onClick={novo}><Plus size={16} />Novo</button>
       </PageHeader>
