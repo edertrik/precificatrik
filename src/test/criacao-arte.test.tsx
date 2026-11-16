@@ -16,6 +16,11 @@ const orc = (extra: Partial<Orcamento> = {}): Orcamento => ({
 });
 
 describe("criação de arte no orçamento", () => {
+  it("cobra a instalação selecionada uma única vez junto com itens e criação", () => {
+    const o = orc({ entrega: { tipo: "Instalação Trik", valor: 200 }, criacao: 120, pagamento: { forma: "Pix", entrada: 100 } });
+    expect(totalOrc(db(), o)).toBe(460);
+    expect(saldoOrc(db(), o)).toBe(360);
+  });
   it("soma no total junto com a entrega", () => {
     expect(totalOrc(db(), orc({ entrega: { tipo: "Entrega motoboy", valor: 30 }, criacao: 120 }))).toBe(290);
     expect(totalOrc(db(), orc({ entrega: { tipo: "Entrega motoboy", valor: 30 } }))).toBe(170);

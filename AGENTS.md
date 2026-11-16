@@ -46,3 +46,4 @@ use the editor.
 - Version product-list cleanup independently of other catalog migrations; why: replacing products must preserve material, finish and process records and retained product IDs.
 - Hourly labour rate can be derived (empresa.valorHoraAutomatico): fixed expenses flagged apropriada + equipment depreciation (empresa.equipamentos) divided by empresa.horasProdutivas; why: the same costs must not also enter the revenue-based fixed allocation.
 - Process labour costing (stage minutes, hourly rate, equipment, payroll flag) lives in the Itens > Processos tab; /custos-processo only redirects there; why: one screen per cost object, no duplicate place to edit process cost.
+- Installation selected as delivery uses the existing entrega.valor charge with an installation-specific input label; why: preserve saved quotes and include the service once in totals and customer documents.

@@ -74,6 +74,7 @@ function Editor() {
   const saldo = saldoOrc(db, orc);
   const pag = orc.pagamento ?? { forma: "" as const, entrada: 0 };
   const ent = orc.entrega ?? { tipo: "" as const, valor: 0 };
+  const instalacao = ent.tipo === "Instalação Trik";
   const criacao = orc.criacao ?? 0;
   const cliente = db.pessoas.find((p) => p.id === orc.clienteId);
   const clientesFiltrados = db.pessoas
@@ -253,11 +254,11 @@ function Editor() {
       <div className="card-glow no-print mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Criação de arte (R$)"><input aria-label="Valor da criação de arte" className="field" type="number" min={0} step="0.01" value={criacao || ""} onChange={(e) => setOrc({ ...orc, criacao: Math.max(0, +e.target.value) })} /></Field>
         <Field label="Entrega">
-          <select className="field" value={ent.tipo} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, tipo: e.target.value as typeof ent.tipo } })}>
+          <select aria-label="Entrega" className="field" value={ent.tipo} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, tipo: e.target.value as typeof ent.tipo } })}>
             <option value="">Selecione...</option>{TIPOS_ENTREGA.map((t) => <option key={t}>{t}</option>)}
           </select>
         </Field>
-        <Field label="Valor da entrega (R$)"><input aria-label="Valor da entrega" className="field" type="number" min={0} step="0.01" value={ent.valor || ""} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, valor: Math.max(0, +e.target.value) } })} /></Field>
+        <Field label={instalacao ? "Valor da instalação (R$)" : "Valor da entrega (R$)"}><input aria-label={instalacao ? "Valor da instalação" : "Valor da entrega"} className="field" type="number" min={0} step="0.01" value={ent.valor || ""} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, valor: Math.max(0, +e.target.value) } })} /></Field>
         <Field label="Forma de pagamento">
           <select className="field" value={pag.forma} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, forma: e.target.value as typeof pag.forma } })}>
             <option value="">Selecione...</option>{FORMAS_PAGAMENTO.map((t) => <option key={t}>{t}</option>)}
@@ -266,7 +267,7 @@ function Editor() {
         {pag.forma === "Boleto parcelado" && <Field label="Nº de parcelas"><input className="field" type="number" min={2} max={24} value={pag.parcelas ?? 2} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, parcelas: +e.target.value } })} /></Field>}
         <Field label="Valor de entrada (R$)"><input aria-label="Valor de entrada" className="field" type="number" min={0} step="0.01" value={pag.entrada || ""} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, entrada: Math.max(0, +e.target.value) } })} /></Field>
         <div className="flex flex-col items-end justify-end gap-1 sm:col-span-2 lg:col-span-4">
-          {(ent.valor > 0 || criacao > 0) && <span className="text-sm text-muted-foreground">Itens {brl(itens)}{ent.valor > 0 && ` + entrega ${brl(ent.valor)}`}{criacao > 0 && ` + criação de arte ${brl(criacao)}`}</span>}
+          {(ent.valor > 0 || criacao > 0) && <span className="text-sm text-muted-foreground">Itens {brl(itens)}{ent.valor > 0 && ` + ${instalacao ? "instalação" : "entrega"} ${brl(ent.valor)}`}{criacao > 0 && ` + criação de arte ${brl(criacao)}`}</span>}
           <span className="text-sm">Total: <strong className="font-display text-2xl text-primary">{brl(total)}</strong></span>
           {pag.entrada > 0 && <span className="text-sm">Entrada {brl(pag.entrada)} · Saldo a pagar <strong>{brl(saldo)}</strong></span>}
         </div>
