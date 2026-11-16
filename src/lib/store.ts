@@ -51,7 +51,7 @@ export type LinhaOrc = {
   largura: number;
   layout?: string;
   /** Preço de venda digitado (por m² ou por unidade, conforme cobraPorM2); substitui o sugerido. */
-  precoManual?: number;
+  precoManual?: number | undefined;
   /** Snapshot imutável gravado na aprovação: mudanças de cadastro não alteram o preço. */
   congelado?: { custo: number; preco: number };
 };
