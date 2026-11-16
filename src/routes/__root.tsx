@@ -10,7 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { LayoutDashboard, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer, MessageCircle,  Timer } from "lucide-react";
+import { LayoutDashboard, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer, MessageCircle } from "lucide-react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeSync } from "@/components/theme-sync";
@@ -77,14 +77,13 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
-const nav = [
+export const nav = [
   { to: "/", label: "Painel", icon: LayoutDashboard },
   { to: "/clientes", label: "Clientes e fornecedores", icon: Users },
   { to: "/itens", label: "Itens", icon: Boxes },
   { to: "/orcamentos", label: "Orçamentos", icon: FileText },
   { to: "/pedidos", label: "Pedidos aprovados", icon: ClipboardCheck },
   { to: "/financeiro", label: "Financeiro", icon: Wallet },
-  { to: "/custos-processo", label: "Custos por processo", icon: Timer },
   { to: "/configuracoes", label: "Configurações", icon: Settings },
   { to: "/contato", label: "Fale comigo", icon: MessageCircle },
 ] as const;

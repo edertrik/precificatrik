@@ -40,3 +40,8 @@
 
 # Uso das telas
 - [x] Popups só fecham por Salvar, Cancelar ou x de fechar; clicar fora mantém a caixa aberta.
+
+# Custos por processo unificado em Itens
+- [x] Remover a tela separada de Custos por processo do menu e do endereço.
+- [x] Editar minutos por etapa, valor da hora, equipamentos e folha dentro da aba Processos de Itens.
+- [x] Testar edição dos minutos na aba e ausência da tela no menu.

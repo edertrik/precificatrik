@@ -6,7 +6,8 @@ import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/compon
 import { importarPlanilhaTrik } from "@/lib/planilha-trik";
 import { ABAS, aplicarImport, linhasExport, type Linha } from "@/lib/itens-excel";
 import { Button } from "@/components/ui/button";
-import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
+import { ativo, brl, ETAPAS, UNIDADES_MEDIDA, uid, type CadastroExtra, type Etapa, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
+import { CustoMaoDeObra } from "@/components/custo-mao-de-obra";
 
 export const Route = createFileRoute("/itens")({
   head: () => ({
@@ -92,7 +93,7 @@ async function importar(f: File) {
   } catch { toast.error("Não consegui ler a planilha. Use o arquivo exportado por aqui."); }
 }
 
-function Itens() {
+export function Itens() {
   const db = useDB();
   const [aba, setAba] = useState<Aba>("produtos");
   const [q, setQ] = useState("");
@@ -112,6 +113,7 @@ function Itens() {
     if (aba === "processos") setProc({ id: "", nome: "", preco: 0, unidade: "m2" });
   };
   const del = (id: string) => confirm("Excluir item?") && update((d) => ({ ...d, [aba]: (d[aba] as { id: string }[]).filter((x) => x.id !== id) }));
+  const setTempo = (pid: string, etapa: Etapa, v: number) => update((d) => ({ ...d, processos: d.processos.map((p) => p.id === pid ? { ...p, tempos: { ...p.tempos, [etapa]: Math.max(0, v) } } : p) }));
   const nomes = (ids: string[], arr: { id: string; nome: string }[]) => arr.filter((a) => ids.includes(a.id)).map((a) => a.nome).join(", ");
   const acts = (onEdit: () => void, id: string) => (
     <td className="whitespace-nowrap text-right">
@@ -165,13 +167,15 @@ function Itens() {
           </tbody></table>
         )}
         {aba === "processos" && (
-          <table className="tbl"><thead><tr><th>Processo</th><th>Setor</th><th>Ativo</th><th>Preço</th><th /></tr></thead><tbody>
-            {db.processos.filter(vis).map((p) => (
-              <tr key={p.id}><td className="font-semibold">{p.nome}</td><td className="text-xs">{p.setor ?? p.categoria}</td><td>{chave(p)}</td><td>{brl(p.preco)} {un(p.unidade)}</td>{acts(() => setProc(p), p.id)}</tr>
-            ))}
+          <table className="tbl"><thead><tr><th>Processo</th><th>Setor</th><th>Ativo</th><th>Preço</th>{ETAPAS.map((e) => <th key={e.id}>{e.nome} (min)</th>)}<th>Mão de obra / unidade</th><th /></tr></thead><tbody>
+            {db.processos.filter(vis).map((p) => { const min = ETAPAS.reduce((s, e) => s + (p.tempos?.[e.id] ?? 0), 0);
+              return <tr key={p.id}><td className="font-semibold">{p.nome}</td><td className="text-xs">{p.setor ?? p.categoria}</td><td>{chave(p)}</td><td>{brl(p.preco)} {un(p.unidade)}</td>
+                {ETAPAS.map((e) => <td key={e.id}><input aria-label={`${e.nome} de ${p.nome}`} className="field w-24" type="number" min={0} step="1" value={p.tempos?.[e.id] ?? 0} onChange={(x) => setTempo(p.id, e.id, +x.target.value)} /></td>)}
+                <td className="font-semibold">{brl(min / 60 * (db.empresa.valorHora ?? 15))}</td>{acts(() => setProc(p), p.id)}</tr>; })}
           </tbody></table>
         )}
       </div>
+      {aba === "processos" && <CustoMaoDeObra />}
 
       <Modal open={!!prod} onClose={() => setProd(null)} title="Produto">
         {prod && (<div className="space-y-3">
