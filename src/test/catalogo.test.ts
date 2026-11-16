@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { importarCatalogo } from "@/lib/catalogo";
+import { importarCatalogo, somenteLista } from "@/lib/catalogo";
 import type { DB } from "@/lib/store";
 
 const base = { produtos: [{ id: "p1", nome: "Banner", icone: "Package" }], materiais: [], acabamentos: [], processos: [] } as unknown as DB;
@@ -19,10 +19,10 @@ describe("catálogo inicial", () => {
   });
   it("cadastra todos os itens da lista, inclusive nomes repetidos em categorias distintas", () => {
     const d = importarCatalogo({ ...base, produtos: [] });
-    expect(d.produtos).toHaveLength(117);
+    expect(d.produtos).toHaveLength(57);
     expect(d.materiais).toHaveLength(177);
     expect(d.acabamentos).toHaveLength(123);
-    expect(d.processos).toHaveLength(97);
+    expect(d.processos).toHaveLength(9);
     expect(d.acabamentos.filter((a) => a.nome === "Refile")).toHaveLength(4);
     expect(d.materiais.filter((m) => m.nome === "Fita crepe")).toHaveLength(2);
     const repetido = importarCatalogo(d);
@@ -34,5 +34,12 @@ describe("catálogo inicial", () => {
     expect(d.acabamentos.find((a) => a.id === "antigo")).toEqual({ ...existente, categoria: "Acabamentos de banner e lona" });
     expect(d.acabamentos.filter((a) => a.nome === "Refile")).toHaveLength(4);
     expect(importarCatalogo(d)).toEqual(d);
+  });
+  it("mantém só itens da lista uma vez e preserva cadastros novos depois", () => {
+    const d = somenteLista(importarCatalogo({ ...base, produtos: [{ id: "x", nome: "Produto antigo", icone: "Package" }] }));
+    expect(d.produtos.some((p) => p.id === "x")).toBe(false);
+    expect(d.produtos).toHaveLength(57);
+    const depois = somenteLista({ ...d, produtos: [...d.produtos, { id: "n", nome: "Novo", icone: "Package" }] });
+    expect(depois.produtos.some((p) => p.id === "n")).toBe(true);
   });
 });

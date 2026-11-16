@@ -25,3 +25,20 @@ export function importarCatalogo(db: DB): DB {
     processos: novos(db.processos, CATALOGO_PROCESSOS, (nome, categoria) => ({ id: uid(), nome, preco: 0, unidade: (categoria === "Impressão digital" ? "m2" : "un") as Unidade, setor: categoria, categoria, ativo: false })),
   };
 }
+
+export const LISTA_VERSAO = 1;
+const chave = (x: { nome: string; categoria?: string }) => `${norm(x.nome)}|${norm(x.categoria ?? "")}`;
+
+/** Remove, uma única vez, itens fora da lista oficial; cadastros criados depois são preservados. */
+export function somenteLista(db: DB): DB {
+  if ((db.listaVersao ?? 0) >= LISTA_VERSAO) return db;
+  const em = (lista: [string, string][]) => { const s = new Set(lista.map(([nome, categoria]) => chave({ nome, categoria }))); return <T extends { nome: string; categoria?: string }>(x: T) => s.has(chave(x)); };
+  return {
+    ...db,
+    listaVersao: LISTA_VERSAO,
+    produtos: db.produtos.filter(em(CATALOGO_PRODUTOS)),
+    materiais: db.materiais.filter(em(CATALOGO_MATERIAIS)),
+    acabamentos: db.acabamentos.filter(em(CATALOGO_ACABAMENTOS)),
+    processos: db.processos.filter(em(CATALOGO_PROCESSOS)),
+  };
+}
