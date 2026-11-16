@@ -138,6 +138,8 @@ export type DB = {
   custosMensais?: CustoMensal[];
   /** Versão da lista oficial já aplicada (remoção única dos itens fora dela). */
   listaVersao?: number;
+  /** Limpeza única da lista de produtos, independente dos demais cadastros. */
+  produtosListaVersao?: number;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);

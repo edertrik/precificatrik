@@ -54,7 +54,7 @@ export function Badge({ children, tone = "muted" }: { children: ReactNode; tone?
   return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${map[tone]}`}>{children}</span>;
 }
 
-export const ICONES = ["Sticker", "Flag", "Tag", "RectangleHorizontal", "Triangle", "Wind", "Frame", "Image", "Printer", "Shirt", "CreditCard", "Package", "Signpost", "Star", "Lightbulb", "Box"];
+export const ICONES = ["Sticker", "Flag", "Tag", "RectangleHorizontal", "Triangle", "Wind", "Frame", "Image", "Printer", "Shirt", "CreditCard", "Package", "Signpost", "Star", "Lightbulb", "Box", "RectangleEllipsis", "Monitor", "NotebookPen", "ContactRound", "Magnet", "UtensilsCrossed", "Copy", "Wrench", "Coffee", "Mouse", "Landmark", "Car"];
 
 export function Icone({ name, size = 18 }: { name: string; size?: number }) {
   const I = (Icons as unknown as Record<string, LucideIcon>)[name] ?? Icons.Package;

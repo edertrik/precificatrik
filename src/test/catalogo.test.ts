@@ -19,7 +19,7 @@ describe("catálogo inicial", () => {
   });
   it("cadastra todos os itens da lista, inclusive nomes repetidos em categorias distintas", () => {
     const d = importarCatalogo({ ...base, produtos: [] });
-    expect(d.produtos).toHaveLength(57);
+    expect(d.produtos).toHaveLength(21);
     expect(d.materiais).toHaveLength(177);
     expect(d.acabamentos).toHaveLength(123);
     expect(d.processos).toHaveLength(9);
@@ -38,8 +38,26 @@ describe("catálogo inicial", () => {
   it("mantém só itens da lista uma vez e preserva cadastros novos depois", () => {
     const d = somenteLista(importarCatalogo({ ...base, produtos: [{ id: "x", nome: "Produto antigo", icone: "Package" }] }));
     expect(d.produtos.some((p) => p.id === "x")).toBe(false);
-    expect(d.produtos).toHaveLength(57);
+    expect(d.produtos).toHaveLength(21);
     const depois = somenteLista({ ...d, produtos: [...d.produtos, { id: "n", nome: "Novo", icone: "Package" }] });
     expect(depois.produtos.some((p) => p.id === "n")).toBe(true);
+  });
+  it("substitui somente os produtos pela lista de 21 mesmo após a limpeza anterior", () => {
+    const original = importarCatalogo({ ...base, listaVersao: 1, produtos: [
+      { id: "banner", nome: "Banner", icone: "Package", ativo: true },
+      { id: "fora", nome: "Folder", icone: "Package" },
+    ] });
+    const d = somenteLista(original);
+    expect(d.produtos.map((p) => p.nome)).toEqual([
+      "Banner", "Faixa", "Adesivo", "Placa", "Totem", "Display", "Cavalete", "Wind banner",
+      "Papelaria", "Quadro", "Crachá", "Imã de geladeira", "Cardápio", "Cópias", "Serviços Graficos",
+      "Gráfica Rápida", "Caneca", "Camiseta", "Mouse pad", "Lápide em ACM", "Veículos",
+    ]);
+    expect(d.produtos.find((p) => p.nome === "Banner")).toMatchObject({ id: "banner", ativo: true });
+    expect(d.materiais).toBe(original.materiais);
+    expect(d.acabamentos).toBe(original.acabamentos);
+    expect(d.processos).toBe(original.processos);
+    expect(somenteLista(d)).toEqual(d);
+    expect(importarCatalogo(d).produtos).toEqual(d.produtos);
   });
 });
