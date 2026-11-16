@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
+import { CustosMensais } from "@/components/custos-mensais";
 import { brl, dataBR, despesasFixasMensais, gerarParcelas, totalOrc, uid, update, useDB, type CentroDespesa } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
@@ -105,6 +106,7 @@ function Financeiro() {
            <div className="col-span-2 flex justify-end"><Button className="btn btn-primary" onClick={salvar}>Salvar</Button></div>
         </div>
       </Modal>
+      <div id="custos-reais" className="mt-10 border-t pt-6"><CustosMensais /></div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { custoLinha, precoUnit, round2, type CustoMensal, type DB, type Orcamento } from "./store";
 
 export function novoCustoMensal(db: DB, mes: string): CustoMensal {
-  return { mes, faturamento: 0, impostos: 0, itens: db.contas.map((c) => ({ id: c.id, descricao: c.descricao, centro: c.centro ?? "variavel", valor: 0 })) };
+  return { mes, faturamento: 0, impostos: 0, itens: db.contas.map((c) => ({ id: c.id, descricao: c.descricao, centro: c.centro ?? "variavel", valor: c.centro === "fixa" ? c.valorMensal ?? 0 : 0 })) };
 }
 
 export function resultadoMensal(custo: CustoMensal) {
