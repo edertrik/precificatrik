@@ -1,9 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save, Sparkles, Link2, Search as SearchIcon, UserPlus } from "lucide-react";
+import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save, Link2, Search as SearchIcon, UserPlus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { companyDetails } from "@/lib/company";
-import { gerarDescricao, compartilharOrcamento, verOrcamento } from "@/lib/orcamento-online.functions";
+import { compartilharOrcamento, verOrcamento } from "@/lib/orcamento-online.functions";
 import { toast } from "sonner";
 import { Field, PageHeader, match } from "@/components/kit";
 import { NovoClienteModal } from "@/components/cliente-form";
@@ -12,7 +12,7 @@ import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { QuotePrintInterno } from "@/components/quote-print-interno";
 import { linhasReais } from "@/lib/custos-mensais";
-import { ativo, brl, dataBR, precoUnit, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { ativo, brl, dataBR, precoUnit, precoBase, cobraPorM2, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -50,10 +50,7 @@ function Editor() {
   }, [db, id, orc]);
 
   const ver = useServerFn(verOrcamento);
-  const gerar = useServerFn(gerarDescricao);
   const compartilhar = useServerFn(compartilharOrcamento);
-  const [rascunhoIA, setRascunhoIA] = useState("");
-  const [gerando, setGerando] = useState(false);
   const token = orc?.linkToken;
   const decidido = !!orc?.decisao;
   useEffect(() => {
@@ -91,18 +88,6 @@ function Editor() {
     return true;
   };
 
-  const descreverItens = () => orc.linhas.map((l) => `${l.quant}x ${[nomeDe(db.produtos, l.produtoId), nomeDe(db.materiais, l.materialId), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(", ")} ${l.altura}x${l.largura}m`).join("; ");
-
-  const gerarIA = async () => {
-    if (rascunhoIA.trim().length < 3) { toast.error("Descreva o serviço em poucas palavras"); return; }
-    setGerando(true);
-    try {
-      const r = await gerar({ data: { texto: rascunhoIA, contexto: descreverItens().slice(0, 2000) } });
-      if (r.ok) { setOrc((o) => (o ? { ...o, descricao: r.texto } : o)); toast.success("Descrição gerada — revise e salve"); }
-      else toast.error(r.error);
-    } catch { toast.error("Não foi possível gerar a descrição agora."); }
-    finally { setGerando(false); }
-  };
 
   const linkCliente = async () => {
     if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
@@ -170,16 +155,6 @@ function Editor() {
       </div>}
       {orc.linkToken && !orc.decisao && <p className="no-print mb-4 text-sm text-muted-foreground">Link de aprovação: <a className="underline" href={`/aprovar/${orc.linkToken}`} target="_blank" rel="noreferrer">/aprovar/{orc.linkToken.slice(0, 8)}…</a> — aguardando resposta do cliente.</p>}
 
-      <div className="card-glow no-print mb-4 grid gap-3 p-4">
-        <Field label="Descreva o serviço com suas palavras">
-          <textarea className="field min-h-[70px]" placeholder="Ex.: adesivo para vitrine da padaria, instalação no sábado, cores da marca" value={rascunhoIA} onChange={(e) => setRascunhoIA(e.target.value)} />
-        </Field>
-        <div><Button variant="secondary" disabled={gerando} onClick={gerarIA}><Sparkles size={16} />{gerando ? "Gerando..." : "Gerar descrição com IA"}</Button></div>
-        <Field label="Descrição que vai no orçamento">
-          <textarea className="field min-h-[110px]" value={orc.descricao ?? ""} onChange={(e) => setOrc({ ...orc, descricao: e.target.value })} />
-        </Field>
-      </div>
-
       <div className="card-glow no-print mb-4 grid gap-3 p-4 sm:grid-cols-3">
         <Field label="Cliente" className="sm:col-span-2">
           <div className="flex flex-wrap gap-2">
@@ -225,7 +200,7 @@ function Editor() {
           <thead>
             <tr className="text-left text-xs font-semibold text-muted-foreground">
               <th className="p-1">Item</th><th className="p-1">Quant.</th><th className="p-1">Produto</th><th className="p-1">Material</th>
-              <th className="p-1">Processo</th><th className="p-1">Acabamento</th><th className="p-1">Altura</th><th /><th className="p-1">Largura</th>
+              <th className="p-1">Processo</th><th className="p-1">Acabamento</th><th className="p-1">Valor m² / un.</th><th className="p-1">Altura</th><th /><th className="p-1">Largura</th>
               <th className="p-1 text-right">Preço Unit.</th><th className="p-1 text-right">Sub Total</th><th className="no-print" />
             </tr>
           </thead>
@@ -244,6 +219,11 @@ function Editor() {
                   <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value })}>
                     <option value="">—</option>{db.processos.filter((p) => ativo(p) || p.id === l.processoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="w-48 p-1"><Acabs opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
+                  <td className="w-32 p-1">
+                    <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}
+                      value={l.precoManual ?? precoBase(db, l)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{cobraPorM2(db, l) ? "por m²" : "por unidade"}{l.precoManual !== undefined && !l.congelado && <> · <button type="button" className="underline" onClick={() => setLinha(l.id, { precoManual: undefined })}>sugerido {brl(precoBase(db, { ...l, precoManual: undefined }))}</button></>}</p>
+                  </td>
                   <td className="w-20 p-1"><input aria-label="Altura" className="field text-center" type="number" step="0.01" value={l.altura} onChange={(e) => setLinha(l.id, { altura: +e.target.value })} /></td>
                   <td className="pt-3 text-muted-foreground">x</td>
                   <td className="w-20 p-1"><input aria-label="Largura" className="field text-center" type="number" step="0.01" value={l.largura} onChange={(e) => setLinha(l.id, { largura: +e.target.value })} /></td>

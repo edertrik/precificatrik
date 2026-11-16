@@ -50,6 +50,8 @@ export type LinhaOrc = {
   altura: number;
   largura: number;
   layout?: string;
+  /** Preço de venda digitado (por m² ou por unidade, conforme cobraPorM2); substitui o sugerido. */
+  precoManual?: number;
   /** Snapshot imutável gravado na aprovação: mudanças de cadastro não alteram o preço. */
   congelado?: { custo: number; preco: number };
 };
@@ -335,8 +337,25 @@ export function maoDeObraEtapas(db: DB, l: LinhaOrc): Record<Etapa, number> {
 }
 export const maoDeObraLinha = (db: DB, l: LinhaOrc) => { const r = maoDeObraEtapas(db, l); return r.corte + r.impressao + r.acabamento; };
 
+/** A linha é cobrada por m² quando o material (ou, sem material, o processo) é por m². */
+export function cobraPorM2(db: DB, l: LinhaOrc): boolean {
+  const mat = db.materiais.find((m) => m.id === l.materialId);
+  if (mat) return mat.unidade === "m2";
+  return db.processos.find((p) => p.id === l.processoId)?.unidade === "m2";
+}
+const areaLinha = (l: LinhaOrc) => (l.altura || 0) * (l.largura || 0);
+/** Valor por m² (ou por unidade) mostrado no orçamento: o digitado ou o sugerido. */
+export function precoBase(db: DB, l: LinhaOrc): number {
+  if (l.precoManual !== undefined && !l.congelado) return l.precoManual;
+  const u = precoUnit(db, l);
+  if (!cobraPorM2(db, l)) return u;
+  const a = areaLinha(l);
+  return a > 0 ? round2(u / a) : 0;
+}
+
 export function precoUnit(db: DB, l: LinhaOrc): number {
   if (l.congelado) return l.congelado.preco;
+  if (l.precoManual !== undefined) return round2(l.precoManual * (cobraPorM2(db, l) ? areaLinha(l) : 1));
   const custo = custoLinha(db, l);
   const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
   const deducoes = imp / 100 + percentualCustoFixo(db) + percentualVariaveis(db);

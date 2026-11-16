@@ -28,3 +28,15 @@ describe("congelamento de orçamento aprovado", () => {
     expect(totalOrc(db, o)).toBeCloseTo(itens + (o.entrega?.valor ?? 0), 2);
   });
 });
+
+import { precoBase as _pb, precoUnit as _pu, seed as _seed } from "@/lib/store";
+describe("preço manual por m²", () => {
+  it("valor digitado por m² vira preço unitário pela área", () => {
+    const db = _seed();
+    const l = { id: "x", quant: 1, produtoId: "", materialId: db.materiais[0]!.id, processoId: "", acabamentoIds: [], altura: 2, largura: 0.5, precoManual: 50 };
+    db.materiais[0]!.unidade = "m2";
+    expect(_pu(db, l)).toBe(50);
+    expect(_pb(db, l)).toBe(50);
+    expect(_pu(db, { ...l, altura: 2, largura: 2 })).toBe(200);
+  });
+});
