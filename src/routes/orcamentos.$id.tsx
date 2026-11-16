@@ -98,7 +98,7 @@ function Editor() {
       numero: orc.numero, data: dataBR(orc.data), cliente: cliente?.nome ?? "", descricao: orc.descricao ?? "", total: Math.round(total * 100) / 100,
       extras: [criacao > 0 && `Criação de arte: ${brl(criacao)}`, ent.tipo && `Entrega: ${ent.tipo}${ent.valor ? ` — ${brl(ent.valor)}` : ""}`, pag.forma && `Pagamento: ${pag.forma}${pag.forma === "Boleto parcelado" && pag.parcelas ? ` em ${pag.parcelas}x` : ""}`, pag.entrada ? `Entrada: ${brl(pag.entrada)} · Saldo a pagar: ${brl(saldo)}` : ""].filter(Boolean) as string[],
       empresa: { nome: e.nome, logo: e.logo, linhas: [e.nomeFantasia, ...e.registros, e.endereco, e.contatos].filter(Boolean) },
-      linhas: orc.linhas.map((l) => ({ quant: l.quant, unitario: precoUnit(db, l), subtotal: subtotal(db, l), dimensoes: `${l.altura} × ${l.largura} m`,
+      linhas: orc.linhas.map((l) => ({ quant: l.quant, unitario: precoUnit(db, l, pag.forma), subtotal: subtotal(db, l, pag.forma), dimensoes: `${l.altura} × ${l.largura} m`,
         descricao: [nomeDe(db.produtos, l.produtoId), nomeDe(db.materiais, l.materialId), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(" · ") })),
     };
     try {
@@ -115,7 +115,7 @@ function Editor() {
   const whatsapp = () => {
     if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
     const txt = `*${db.empresa.nome}* - Orçamento #${orc.numero}\n` + orc.linhas.map((l, i) =>
-      `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} ${nomeDe(db.materiais, l.materialId)} ${l.altura}x${l.largura}m - ${brl(subtotal(db, l))}`).join("\n") + (criacao > 0 ? `\nCriação de arte: ${brl(criacao)}` : "") + (ent.tipo ? `\nEntrega: ${ent.tipo}${ent.valor ? " - " + brl(ent.valor) : ""}` : "") + (pag.forma ? `\nPagamento: ${pag.forma}` : "") + `\n*Total: ${brl(total)}*` + (pag.entrada ? `\nEntrada: ${brl(pag.entrada)}\n*Saldo: ${brl(saldo)}*` : "");
+      `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} ${nomeDe(db.materiais, l.materialId)} ${l.altura}x${l.largura}m - ${brl(subtotal(db, l, pag.forma))}`).join("\n") + (criacao > 0 ? `\nCriação de arte: ${brl(criacao)}` : "") + (ent.tipo ? `\nEntrega: ${ent.tipo}${ent.valor ? " - " + brl(ent.valor) : ""}` : "") + (pag.forma ? `\nPagamento: ${pag.forma}` : "") + `\n*Total: ${brl(total)}*` + (pag.entrada ? `\nEntrada: ${brl(pag.entrada)}\n*Saldo: ${brl(saldo)}*` : "");
     const tel = (cliente?.telefone ?? "").replace(/\D/g, "");
     window.open(`https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(txt)}`, "_blank");
   };
@@ -232,14 +232,14 @@ function Editor() {
                   <td className="w-48 p-1"><Acabs opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
                   <td className="w-32 p-1">
                     <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}
-                      value={l.precoManual ?? precoBase(db, l)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
-                    <p className="mt-0.5 text-[11px] text-muted-foreground">{cobraPorM2(db, l) ? "por m²" : "por unidade"}{l.precoManual !== undefined && !l.congelado && <> · <button type="button" className="underline" onClick={() => setLinha(l.id, { precoManual: undefined })}>sugerido {brl(precoBase(db, { ...l, precoManual: undefined }))}</button></>}</p>
+                      value={l.precoManual ?? precoBase(db, l, pag.forma)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{cobraPorM2(db, l) ? "por m²" : "por unidade"}{l.precoManual !== undefined && !l.congelado && <> · <button type="button" className="underline" onClick={() => setLinha(l.id, { precoManual: undefined })}>sugerido {brl(precoBase(db, { ...l, precoManual: undefined }, pag.forma))}</button></>}</p>
                   </td>
                   <td className="w-20 p-1"><input aria-label="Altura" className="field text-center" type="number" step="0.01" value={l.altura} onChange={(e) => setLinha(l.id, { altura: +e.target.value })} /></td>
                   <td className="pt-3 text-muted-foreground">x</td>
                   <td className="w-20 p-1"><input aria-label="Largura" className="field text-center" type="number" step="0.01" value={l.largura} onChange={(e) => setLinha(l.id, { largura: +e.target.value })} /></td>
-                  <td className="p-1 pt-3 text-right">{brl(precoUnit(db, l))}</td>
-                  <td className="p-1 pt-3 text-right font-semibold">{brl(subtotal(db, l))}</td>
+                  <td className="p-1 pt-3 text-right">{brl(precoUnit(db, l, pag.forma))}</td>
+                  <td className="p-1 pt-3 text-right font-semibold">{brl(subtotal(db, l, pag.forma))}</td>
                   <td className="no-print whitespace-nowrap p-1">
                     <LayoutBtn value={l.layout} onChange={(v) => setLinha(l.id, { layout: v })} />
                     <button className="btn btn-danger px-2" aria-label="Excluir linha" onClick={() => setOrc({ ...orc, linhas: orc.linhas.filter((x) => x.id !== l.id) })}><Trash2 size={18} /></button>

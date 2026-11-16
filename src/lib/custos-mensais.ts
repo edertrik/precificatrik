@@ -60,7 +60,7 @@ export function margemReal(custo: CustoMensal, preco: number, custoDireto: numbe
 export function linhasReais(db: DB, orc: Orcamento) {
   const custo = db.custosMensais?.find((c) => c.mes === orc.data.slice(0, 7));
   return orc.linhas.map((l) => {
-    const fixo = precoUnit(db, l);
+    const fixo = precoUnit(db, l, orc.pagamento?.forma);
     const preco = custo?.precosReais?.[l.id] ?? fixo;
     return { id: l.id, fixo, preco, total: round2(preco * l.quant), margem: custo ? margemReal(custo, preco, custoLinha(db, l)) : null };
   });

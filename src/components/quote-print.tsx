@@ -27,7 +27,7 @@ export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
       <tbody>{orc.linhas.map((l, i) => <tr key={l.id}><td>{i + 1}</td><td>{l.quant}</td><td>
         <strong>{name(db.produtos, l.produtoId)}</strong><p>{name(db.materiais, l.materialId)}</p><p>{name(db.processos, l.processoId)}</p>
         {l.acabamentoIds.length > 0 && <p>{l.acabamentoIds.map((a) => name(db.acabamentos, a)).join(", ")}</p>}
-      </td><td>{l.altura} × {l.largura}</td><td>{brl(precoUnit(db, l))}</td><td>{brl(subtotal(db, l))}</td></tr>)}</tbody>
+      </td><td>{l.altura} × {l.largura}</td><td>{brl(precoUnit(db, l, orc.pagamento?.forma))}</td><td>{brl(subtotal(db, l, orc.pagamento?.forma))}</td></tr>)}</tbody>
     </table>
     {!!orc.criacao && <p>Criação de arte: {brl(orc.criacao)}</p>}
     {orc.entrega?.tipo && <p>Entrega: {orc.entrega.tipo}{orc.entrega.valor ? ` — ${brl(orc.entrega.valor)}` : ""}</p>}

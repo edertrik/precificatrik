@@ -49,3 +49,8 @@
 # Criação de arte no orçamento
 - [x] Campo "Criação de arte (R$)" na parte de baixo, junto de entrega e forma de pagamento.
 - [x] Valor soma no total, sai no PDF, no WhatsApp, no link de aprovação e no lucro estimado.
+
+# Ajustes de precificação
+- [x] Apenas preço do processo, inicializar todos em R$ 20 e aplicar 3% de perda nos materiais.
+- [x] Taxa exclusiva no crédito no preço sugerido e nos demonstrativos.
+- [x] Verificar cálculo e salvamento e explicar diferença do banner vendido a R$ 240.

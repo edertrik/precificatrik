@@ -150,6 +150,7 @@ export type DB = {
   listaVersao?: number;
   /** Limpeza única da lista de produtos, independente dos demais cadastros. */
   produtosListaVersao?: number;
+  custosSimplificadosVersao?: number;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -257,7 +258,7 @@ function load(): DB {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as DB) : seed();
-    state = sincronizarCustos(somenteLista(importarCatalogo({ ...parsed, tema: normalizeTheme(parsed.tema) })));
+    state = sincronizarCustos(aplicarCustosSimplificados(somenteLista(importarCatalogo({ ...parsed, tema: normalizeTheme(parsed.tema) }))));
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     state = seed();
@@ -266,7 +267,7 @@ function load(): DB {
 }
 
 export function update(fn: (d: DB) => DB) {
-  state = sincronizarCustos(fn(load()));
+  state = sincronizarCustos(aplicarCustosSimplificados(fn(load())));
   localStorage.setItem(KEY, JSON.stringify(state));
   listeners.forEach((l) => l());
 }
@@ -284,6 +285,14 @@ export function resetDemo() {
 }
 
 /* ---------- Regras de preço ---------- */
+export function aplicarCustosSimplificados(db: DB): DB {
+  if (db.custosSimplificadosVersao === 1) return db;
+  return { ...db, custosSimplificadosVersao: 1,
+    processos: db.processos.map((p) => ({ ...p, preco: 20 })),
+    materiais: db.materiais.map((m) => ({ ...m, perda: 3 })),
+  };
+}
+export const taxaCredito = (db: DB, forma?: FormaPagamento | "") => forma === "Cartão de crédito" ? Math.max(0, db.empresa.taxasPagamento?.[forma] ?? 0) : 0;
 export const despesasFixasMensais = (db: DB) => round2(db.contas.reduce((s, c) =>
   s + (c.centro === "fixa" && !c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
 
@@ -315,7 +324,7 @@ export function custoLinha(db: DB, l: LinhaOrc): number {
   const area = (l.altura || 0) * (l.largura || 0);
   const mat = db.materiais.find((m) => m.id === l.materialId);
   const proc = db.processos.find((p) => p.id === l.processoId);
-  const precoMat = mat ? (mat.unidade === "m2" ? mat.preco * area : mat.preco) : 0;
+  const precoMat = mat ? (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (1 + Math.max(0, mat.perda ?? 0) / 100) : 0;
   const precoProc = proc ? (proc.unidade === "m2" ? proc.preco * area : proc.preco) : 0;
   let acab = 0;
   for (const id of l.acabamentoIds) {
@@ -325,7 +334,7 @@ export function custoLinha(db: DB, l: LinhaOrc): number {
     else if (a.modo === "un") acab += a.preco;
     else acab += a.preco * precoMat; // percentual (fator) do preço do material
   }
-  return precoMat + precoProc + acab + maoDeObraLinha(db, l);
+  return precoMat + precoProc + acab;
 }
 
 /** Custo de mão de obra por etapa de uma linha: minutos × valor da hora, por m² ou peça conforme o processo. */
@@ -347,20 +356,20 @@ export function cobraPorM2(db: DB, l: LinhaOrc): boolean {
 }
 const areaLinha = (l: LinhaOrc) => (l.altura || 0) * (l.largura || 0);
 /** Valor por m² (ou por unidade) mostrado no orçamento: o digitado ou o sugerido. */
-export function precoBase(db: DB, l: LinhaOrc): number {
+export function precoBase(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""): number {
   if (l.precoManual !== undefined && !l.congelado) return l.precoManual;
-  const u = precoUnit(db, l);
+  const u = precoUnit(db, l, forma);
   if (!cobraPorM2(db, l)) return u;
   const a = areaLinha(l);
   return a > 0 ? round2(u / a) : 0;
 }
 
-export function precoUnit(db: DB, l: LinhaOrc): number {
+export function precoUnit(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""): number {
   if (l.congelado) return l.congelado.preco;
   if (l.precoManual !== undefined) return round2(l.precoManual * (cobraPorM2(db, l) ? areaLinha(l) : 1));
   const custo = custoLinha(db, l);
   const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
-  const deducoes = imp / 100 + percentualCustoFixo(db) + percentualVariaveis(db);
+  const deducoes = imp / 100 + percentualCustoFixo(db) + percentualVariaveis(db) + taxaCredito(db, forma) / 100;
   if (db.empresa.margemSobreVenda) {
     const total = deducoes + db.empresa.margem / 100;
     if (total < 1) return round2(custo / (1 - total));
@@ -369,8 +378,8 @@ export function precoUnit(db: DB, l: LinhaOrc): number {
   return round2(deducoes < 1 ? comMargem / (1 - deducoes) : comMargem);
 }
 
-export const subtotal = (db: DB, l: LinhaOrc) => round2(precoUnit(db, l) * (l.quant || 0));
-export const totalItens = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l), 0));
+export const subtotal = (db: DB, l: LinhaOrc, forma?: FormaPagamento | "") => round2(precoUnit(db, l, forma) * (l.quant || 0));
+export const totalItens = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l, o.pagamento?.forma), 0));
 /** Total do orçamento = itens + valor da entrega + criação de arte. */
 export const totalOrc = (db: DB, o: Orcamento) => round2(totalItens(db, o) + (o.entrega?.valor || 0) + (o.criacao || 0));
 /** Saldo a pagar = total - valor de entrada (nunca negativo). */
@@ -408,7 +417,7 @@ export async function buscarCNPJ(cnpj: string) {
 
 /** Grava custo e preço atuais em cada linha ainda não congelada. */
 export function congelarOrcamento(db: DB, o: Orcamento): Orcamento {
-  return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l) } }) };
+  return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l, o.pagamento?.forma) } }) };
 }
 
 /** Nova revisão editável: preserva o orçamento original e recalcula pelos cadastros atuais. */

@@ -41,9 +41,12 @@ use the editor.
 - Quote profitability (src/lib/rentabilidade.ts) is screen-only and never changes prices or the PDF; sale-based margin is an opt-in empresa flag so existing prices stay unchanged.
 - Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
 - Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.
-- Labour per process step (Processo.tempos minutes × empresa.valorHora) is part of custoLinha; fixed expenses flagged apropriada are excluded from the fixed-cost allocation; why: avoid charging payroll twice.
+- Process price is the sole direct process cost; stored stage times and hourly rates do not enter custoLinha, while apropriada expenses stay excluded from fixed allocation; why: avoid charging labour twice.
 - Complete the inactive starter catalog on local-store hydration using name and category as its identity, adopting uncategorized legacy rows without repricing them; why: every requested category must remain available without losing existing data.
 - Version product-list cleanup independently of other catalog migrations; why: replacing products must preserve material, finish and process records and retained product IDs.
 - Hourly labour rate can be derived (empresa.valorHoraAutomatico): fixed expenses flagged apropriada + equipment depreciation (empresa.equipamentos) divided by empresa.horasProdutivas; why: the same costs must not also enter the revenue-based fixed allocation.
-- Process labour costing (stage minutes, hourly rate, equipment, payroll flag) lives in the Itens > Processos tab; /custos-processo only redirects there; why: one screen per cost object, no duplicate place to edit process cost.
+- Process prices and equipment/payroll settings live in Itens > Processos; /custos-processo redirects there; why: one screen per cost object.
 - Installation selected as delivery uses the existing entrega.valor charge with an installation-specific input label; why: preserve saved quotes and include the service once in totals and customer documents.
+
+- Apply bulk process/material initialization through a versioned local migration, leaving subsequent edits intact; why: existing browser records need the requested baseline without overwriting future adjustments.
+- Pass quote payment method into shared price helpers, print, snapshots and freezing; why: credit pricing must agree across customer and internal views.
