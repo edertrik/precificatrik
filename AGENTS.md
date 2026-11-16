@@ -50,3 +50,4 @@ use the editor.
 
 - Apply bulk process/material initialization through a versioned local migration, leaving subsequent edits intact; why: existing browser records need the requested baseline without overwriting future adjustments.
 - Pass quote payment method into shared price helpers, print, snapshots and freezing; why: credit pricing must agree across customer and internal views.
+- Initialize the fixed-expense template once on local hydration and allow explicit reapplication in Financeiro, matching normalized names and preserving installments, allocation flags and actual monthly ledgers; why: register the baseline without inventing debts or overwriting later edits.

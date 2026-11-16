@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, ListRestart } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
 import { CustosMensais } from "@/components/custos-mensais";
+import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
 import { brl, dataBR, despesasFixasMensais, gerarParcelas, totalOrc, uid, update, useDB, type CentroDespesa } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
@@ -47,6 +48,11 @@ function Financeiro() {
     <div>
       <PageHeader title="Financeiro" sub="Recebimentos confirmados e contas a pagar">
         <Search value={q} onChange={setQ} />
+        <Button variant="outline" onClick={() => {
+          if (!confirm("Aplicar as 26 despesas do modelo (R$ 21.734,44/mês)? Os valores mensais de despesas com o mesmo nome serão atualizados. Outras despesas, parcelas e meses lançados serão preservados.")) return;
+          update(aplicarModeloDespesasFixas);
+          toast.success("Modelo de despesas fixas aplicado");
+        }}><ListRestart size={16} />Aplicar modelo de despesas fixas</Button>
         <Button className="btn btn-primary" onClick={() => { setForm(novoForm()); setNova(true); }}><Plus size={16} />Lançar despesa</Button>
       </PageHeader>
       <div className="grid gap-4 lg:grid-cols-2">

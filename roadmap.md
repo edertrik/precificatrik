@@ -54,3 +54,8 @@
 - [x] Apenas preço do processo, inicializar todos em R$ 20 e aplicar 3% de perda nos materiais.
 - [x] Taxa exclusiva no crédito no preço sugerido e nos demonstrativos.
 - [x] Verificar cálculo e salvamento e explicar diferença do banner vendido a R$ 240.
+
+# Modelo de despesas fixas
+- [x] Salvar e cadastrar as 26 despesas informadas, preservando outras contas e lançamentos mensais.
+- [x] Permitir reaplicar o modelo no Financeiro sem criar parcelas fictícias.
+- [x] Verificar valores, aplicação única e persistência nas telas.
