@@ -34,3 +34,4 @@
 - [ ] Composição de custos própria por produto/linha
 - [ ] Sem duplicidade de funcionário, máquina e despesas fixas
 - [x] Catálogo inicial (desativado) + campos de cadastro e ativar/desativar
+- [x] Corrigir catálogo completo por categoria, preservar custos e exibir todos os cadastros.

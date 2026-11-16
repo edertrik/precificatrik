@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/components/kit";
 import { importarPlanilhaTrik } from "@/lib/planilha-trik";
 import { importarCatalogo } from "@/lib/catalogo";
+import { Button } from "@/components/ui/button";
 import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
 
 export const Route = createFileRoute("/itens")({
@@ -61,7 +62,7 @@ function Itens() {
   const db = useDB();
   const [aba, setAba] = useState<Aba>("produtos");
   const [q, setQ] = useState("");
-  const [ver, setVer] = useState<"ativos" | "inativos" | "todos">("ativos");
+  const [ver, setVer] = useState<"ativos" | "inativos" | "todos">("todos");
   const vis = (x: { nome: string; categoria?: string; ativo?: boolean }) => match(q, `${x.nome} ${x.categoria ?? ""}`) && (ver === "todos" || (ver === "ativos") === ativo(x));
   const alternar = (id: string) => update((d) => ({ ...d, [aba]: (d[aba] as { id: string; ativo?: boolean }[]).map((x) => (x.id === id ? { ...x, ativo: !ativo(x) } : x)) }));
   const chave = (x: { id: string; ativo?: boolean }) => <label className="flex items-center gap-1 text-xs"><input type="checkbox" aria-label="Ativo" checked={ativo(x)} onChange={() => alternar(x.id)} />Ativo</label>;
@@ -88,13 +89,13 @@ function Itens() {
   return (
     <div>
       <PageHeader title="Itens" sub="Produtos, materiais, acabamentos e processos">
-        <button className="btn btn-ghost" onClick={() => { if (!confirm("Adicionar o catálogo inicial (produtos, materiais, acabamentos e processos)? Tudo entra desativado e com custo zero; itens com o mesmo nome não mudam.")) return; update(importarCatalogo); setVer("inativos"); toast.success("Catálogo adicionado. Ative os itens que você usa."); }}>Importar catálogo</button>
+        <Button variant="outline" onClick={() => { update(importarCatalogo); setVer("todos"); toast.success("Catálogo completo. Custos e itens existentes preservados."); }}>Completar catálogo</Button>
         <button className="btn btn-ghost" onClick={() => { if (!confirm("Cadastrar as despesas fixas e os valores de materiais da planilha TRIK? Itens com o mesmo nome terão o valor atualizado.")) return; update(importarPlanilhaTrik); toast.success("Planilha TRIK importada: 26 despesas fixas e 54 materiais"); }}>Importar planilha TRIK</button>
         <button className="btn btn-primary" onClick={novo}><Plus size={16} />Novo</button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap gap-2">
         {(["produtos", "materiais", "acabamentos", "processos"] as Aba[]).map((a) => (
-          <button key={a} onClick={() => setAba(a)} className={`btn capitalize ${aba === a ? "btn-primary" : "btn-ghost"}`}>{a}</button>
+          <Button key={a} onClick={() => setAba(a)} variant={aba === a ? "default" : "outline"} className="capitalize">{a} ({db[a].length})</Button>
         ))}
         <select aria-label="Mostrar" className="field ml-auto w-auto" value={ver} onChange={(e) => setVer(e.target.value as typeof ver)}><option value="ativos">Ativos</option><option value="inativos">Desativados</option><option value="todos">Todos</option></select>
         <div><Search value={q} onChange={setQ} /></div>

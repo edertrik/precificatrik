@@ -8,13 +8,31 @@ describe("catálogo inicial", () => {
   it("entra desativado e não duplica nem altera existentes", () => {
     const d = importarCatalogo(base);
     expect(d.produtos.filter((p) => p.nome === "Banner")).toHaveLength(1);
-    expect(d.produtos[0]!.ativo).toBeUndefined();
+    expect(d.produtos[0]?.ativo).toBeUndefined();
     expect(d.produtos.slice(1).every((p) => p.ativo === false)).toBe(true);
     expect(importarCatalogo(d).materiais.length).toBe(d.materiais.length);
   });
   it("lonas por m², ilhós por unidade", () => {
     const d = importarCatalogo(base);
-    expect(d.materiais.find((m) => m.nome === "Lona 440g")!.unidade).toBe("m2");
-    expect(d.materiais.find((m) => m.nome === "Ilhós metálico")!.unidade).toBe("un");
+    expect(d.materiais.find((m) => m.nome === "Lona 440g")?.unidade).toBe("m2");
+    expect(d.materiais.find((m) => m.nome === "Ilhós metálico")?.unidade).toBe("un");
+  });
+  it("cadastra todos os itens da lista, inclusive nomes repetidos em categorias distintas", () => {
+    const d = importarCatalogo({ ...base, produtos: [] });
+    expect(d.produtos).toHaveLength(117);
+    expect(d.materiais).toHaveLength(177);
+    expect(d.acabamentos).toHaveLength(123);
+    expect(d.processos).toHaveLength(97);
+    expect(d.acabamentos.filter((a) => a.nome === "Refile")).toHaveLength(4);
+    expect(d.materiais.filter((m) => m.nome === "Fita crepe")).toHaveLength(2);
+    const repetido = importarCatalogo(d);
+    expect(repetido).toEqual(d);
+  });
+  it("completa a categoria de um cadastro antigo sem mudar preço, vínculos ou ativação", () => {
+    const existente = { id: "antigo", nome: "Refile", preco: 23, quantidade: 8, modo: "un" as const, materiais: ["m1"], ativo: true };
+    const d = importarCatalogo({ ...base, acabamentos: [existente] });
+    expect(d.acabamentos.find((a) => a.id === "antigo")).toEqual({ ...existente, categoria: "Acabamentos de banner e lona" });
+    expect(d.acabamentos.filter((a) => a.nome === "Refile")).toHaveLength(4);
+    expect(importarCatalogo(d)).toEqual(d);
   });
 });

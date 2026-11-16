@@ -4,13 +4,18 @@ import { CATALOGO_ACABAMENTOS, CATALOGO_MATERIAIS, CATALOGO_PROCESSOS, CATALOGO_
 const norm = (s: string) => s.trim().toLowerCase();
 const M2 = ["Adesivos", "Lonas", "Chapas e placas", "Têxteis e tecidos"];
 
-/** Adiciona o catálogo inicial desativado, sem duplicar nomes nem alterar itens existentes. */
+/** Completa o catálogo por nome + categoria, preservando custos, IDs e ativação existentes. */
 export function importarCatalogo(db: DB): DB {
-  const novos = <T extends { nome: string }>(arr: T[], lista: [string, string][], make: (nome: string, cat: string) => T) => {
-    const vistos = new Set(arr.map((x) => norm(x.nome)));
-    const add: T[] = [];
-    for (const [nome, cat] of lista) { if (vistos.has(norm(nome))) continue; vistos.add(norm(nome)); add.push(make(nome, cat)); }
-    return [...arr, ...add];
+  const novos = <T extends { nome: string; categoria?: string }>(arr: T[], lista: [string, string][], make: (nome: string, cat: string) => T) => {
+    const resultado = [...arr];
+    for (const [nome, cat] of lista) {
+      if (resultado.some((x) => norm(x.nome) === norm(nome) && norm(x.categoria ?? "") === norm(cat))) continue;
+      const legado = resultado.findIndex((x) => norm(x.nome) === norm(nome) && !x.categoria?.trim());
+      const existente = resultado[legado];
+      if (existente) resultado[legado] = { ...existente, categoria: cat };
+      else resultado.push(make(nome, cat));
+    }
+    return resultado;
   };
   return {
     ...db,

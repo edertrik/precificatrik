@@ -42,3 +42,4 @@ use the editor.
 - Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
 - Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.
 - Labour per process step (Processo.tempos minutes × empresa.valorHora) is part of custoLinha; fixed expenses flagged apropriada are excluded from the fixed-cost allocation; why: avoid charging payroll twice.
+- Complete the inactive starter catalog on local-store hydration using name and category as its identity, adopting uncategorized legacy rows without repricing them; why: every requested category must remain available without losing existing data.

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { normalizeTheme, type ThemeId } from "./themes";
+import { importarCatalogo } from "./catalogo";
 
 export type Unidade = "m2" | "un";
 export const UNIDADES_MEDIDA = ["un", "m", "m²", "ml (metro linear)", "cm", "mm", "kg", "g", "L", "mL", "h", "min", "serviço", "pacote", "folha", "par", "kit"] as const;
@@ -242,7 +243,8 @@ function load(): DB {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as DB) : seed();
-    state = sincronizarCustos({ ...parsed, tema: normalizeTheme(parsed.tema) });
+    state = sincronizarCustos(importarCatalogo({ ...parsed, tema: normalizeTheme(parsed.tema) }));
+    localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     state = seed();
   }
