@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { themes, normalizeTheme } from "@/lib/themes";
 import { Field, PageHeader } from "@/components/kit";
-import { FORMAS_PAGAMENTO, percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
+import { percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
@@ -24,6 +24,8 @@ function Config() {
   const db = useDB();
   const e = db.empresa;
   const custoPercentual = percentualCustoFixo(db);
+  const simples = db.impostos.find((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional");
+  const outrosImpostos = db.impostos.filter((i) => i.id !== simples?.id);
   const setE = (k: keyof Empresa, v: string | number) => update((d) => ({ ...d, empresa: { ...d.empresa, [k]: v } }));
   return (
     <div>
@@ -94,18 +96,22 @@ function Config() {
             <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{e.margemSobreVenda ? `Ex.: custo R$ 100 com ${e.margem}% → lucro de ${e.margem}% do preço final.` : "Hoje a margem é um acréscimo sobre o custo. Ative para que ela seja o lucro real sobre a venda."}</p>
             <Field label="Comissão de venda (%)"><input className="field" type="number" min={0} step="0.1" value={e.comissao ?? 0} onChange={(x) => setE("comissao", Math.max(0, +x.target.value))} /></Field>
             <div />
-            <h3 className="col-span-2 mt-2 text-sm font-semibold">Taxas por forma de pagamento (%)</h3>
-            {FORMAS_PAGAMENTO.map((f) => <Field key={f} label={f}><input aria-label={`Taxa ${f}`} className="field" type="number" min={0} step="0.01" value={e.taxasPagamento?.[f] ?? 0} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, taxasPagamento: { ...d.empresa.taxasPagamento, [f]: Math.max(0, +x.target.value) } } }))} /></Field>)}
+            <h3 className="col-span-2 mt-2 text-sm font-semibold">Taxas e impostos (%)</h3>
+            {(["Cartão de crédito", "Pix"] as const).map((f) => <Field key={f} label={`Taxa ${f} (%)`}><input aria-label={`Taxa ${f}`} className="field" type="number" min={0} step="0.01" value={e.taxasPagamento?.[f] ?? 0} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, taxasPagamento: { ...d.empresa.taxasPagamento, [f]: Math.max(0, +x.target.value) } } }))} /></Field>)}
+            <Field label="Simples Nacional (%)" className="col-span-2"><input aria-label="Simples Nacional (%)" className="field" type="number" min={0} step="0.01" value={simples?.percentual ?? 0} onChange={(x) => {
+              const percentual = Math.max(0, +x.target.value);
+              update((d) => ({ ...d, impostos: simples ? d.impostos.map((i) => i.id === simples.id ? { ...i, percentual } : i) : [...d.impostos, { id: uid(), nome: "Simples Nacional", percentual }] }));
+            }} /></Field>
             <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={e.custoFixoAutomatico ?? false} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, custoFixoAutomatico: x.target.checked } }))} />Somar despesas fixas do Financeiro</label>
             <Field label="Custo fixo mensal (R$)"><input className="field" type="number" min={0} step="0.01" readOnly={e.custoFixoAutomatico} value={e.custoFixoMensal} onChange={(x) => setE("custoFixoMensal", Math.max(0, +x.target.value))} /></Field>
             <Field label="Faturamento previsto mensal (R$)"><input className="field" type="number" min={0} step="0.01" value={e.faturamentoPrevistoMensal ?? 0} onChange={(x) => setE("faturamentoPrevistoMensal", Math.max(0, +x.target.value))} /></Field>
             <div className="col-span-2 text-sm text-muted-foreground">Custo fixo sobre as vendas: {(custoPercentual * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%</div>
             {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">Informe um faturamento previsto maior que o custo fixo, com espaço para os impostos; o rateio ainda não está aplicado aos preços.</p>}
           </div>
-          <Lista titulo="Impostos" campo="percentual" rotulo="%" itens={db.impostos.map((i) => ({ id: i.id, nome: i.nome, valor: i.percentual }))}
+          {outrosImpostos.length > 0 && <Lista titulo="Outros impostos" campo="percentual" rotulo="%" itens={outrosImpostos.map((i) => ({ id: i.id, nome: i.nome, valor: i.percentual }))}
             onAdd={() => update((d) => ({ ...d, impostos: [...d.impostos, { id: uid(), nome: "Novo imposto", percentual: 0 }] }))}
             onChange={(id, nome, valor) => update((d) => ({ ...d, impostos: d.impostos.map((i) => (i.id === id ? { ...i, nome, percentual: valor } : i)) }))}
-            onDel={(id) => update((d) => ({ ...d, impostos: d.impostos.filter((i) => i.id !== id) }))} />
+            onDel={(id) => update((d) => ({ ...d, impostos: d.impostos.filter((i) => i.id !== id) }))} />}
           <Lista titulo="Funcionários" campo="custoHora" rotulo="R$/hora" itens={db.funcionarios.map((i) => ({ id: i.id, nome: i.nome, valor: i.custoHora }))}
             onAdd={() => update((d) => ({ ...d, funcionarios: [...d.funcionarios, { id: uid(), nome: "Novo funcionário", custoHora: 0 }] }))}
             onChange={(id, nome, valor) => update((d) => ({ ...d, funcionarios: d.funcionarios.map((i) => (i.id === id ? { ...i, nome, custoHora: valor } : i)) }))}
