@@ -59,3 +59,9 @@
 - [x] Salvar e cadastrar as 26 despesas informadas, preservando outras contas e lançamentos mensais.
 - [x] Permitir reaplicar o modelo no Financeiro sem criar parcelas fictícias.
 - [x] Verificar valores, aplicação única e persistência nas telas.
+
+# Financeiro por mês
+- [x] Separar Despesas e Receitas; colunas fixas e variáveis sem classificação repetida.
+- [x] Repetir contas fixas mensalmente com vencimento configurado, preservando faturas antigas.
+- [x] Registrar data de pagamento por fatura e recebimento, filtrando pelo mês.
+- [x] Testar recorrência, meses, pagamento e persistência nas telas.

@@ -8,9 +8,10 @@ import { toast } from "sonner";
 import { alertasMensais, impactoMensal, margemReal, pontoEquilibrio, novoCustoMensal, resultadoMensal, salvarCustoMensal } from "@/lib/custos-mensais";
 
 
-export function CustosMensais() {
+export function CustosMensais({ mesSelecionado }: { mesSelecionado?: string } = {}) {
   const db = useDB();
-  const [mes, setMes] = useState(new Date().toISOString().slice(0, 7));
+  const [mesLocal, setMes] = useState(new Date().toISOString().slice(0, 7));
+  const mes = mesSelecionado ?? mesLocal;
   const [orcamentoId, setOrcamentoId] = useState("");
   const custo = db.custosMensais?.find((c) => c.mes === mes) ?? novoCustoMensal(db, mes);
   const resultado = resultadoMensal(custo);
@@ -20,7 +21,7 @@ export function CustosMensais() {
   const valorNumero = (v: string) => Math.max(0, Number(v) || 0);
   return <div>
     <PageHeader title="Custos reais do mês" sub="Itens vêm das despesas cadastradas acima · Salvos automaticamente">
-      <Field label="Mês de referência"><input className="field" type="month" value={mes} onChange={(e) => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) setMes(e.target.value); }} /></Field>
+      {!mesSelecionado && <Field label="Mês de referência"><input className="field" type="month" value={mes} onChange={(e) => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) setMes(e.target.value); }} /></Field>}
     </PageHeader>
     <section className="mb-6 grid gap-4 border-b pb-6 sm:grid-cols-2">
       <Field label="Faturamento real do mês (R$)"><input className="field" type="number" min={0} step="0.01" value={custo.faturamento} onChange={(e) => salvar({ ...custo, faturamento: valorNumero(e.target.value) })} /></Field>

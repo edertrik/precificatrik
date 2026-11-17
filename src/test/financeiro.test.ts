@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { despesasFixasMensais, seed, type ContaPagar } from "@/lib/store";
+import { dataValida, desfazerPagamento, faturasDoMes, pagarFatura, receitasDoMes, receberPedido, vencimentoMensal } from "@/lib/financeiro";
+
+const conta: ContaPagar = { id: "agua", descricao: "Água", fornecedorId: "", centro: "fixa", valorMensal: 150, parcelas: [], recorrencia: { inicio: "2026-11-14", dia: 14 } };
+const fatura = (contas: ContaPagar[], mes: string) => {
+  const f = faturasDoMes(contas, mes)[0];
+  if (!f) throw new Error("Fatura ausente");
+  return f;
+};
+describe("financeiro mensal", () => {
+  it("repete a fixa de 14/11 em 14/12 e 14/01 sem criar parcelas ao visualizar", () => {
+    expect(fatura([conta], "2026-11").parcela.vencimento).toBe("2026-11-14");
+    expect(fatura([conta], "2026-12").parcela.vencimento).toBe("2026-12-14");
+    expect(fatura([conta], "2027-01").parcela.vencimento).toBe("2027-01-14");
+    expect(conta.parcelas).toEqual([]);
+    expect(faturasDoMes([conta], "2026-10")).toEqual([]);
+  });
+  it("preserva vencimentos existentes e repete fixas antigas sem duplicar faturas", () => {
+    const { recorrencia: _recorrencia, ...semRecorrencia } = conta;
+    const antiga = { ...semRecorrencia, parcelas: [{ vencimento: "2026-11-14", valor: 160, paga: true }] };
+    expect(faturasDoMes([antiga], "2026-11")).toHaveLength(1);
+    expect(fatura([antiga], "2026-11").parcela.valor).toBe(160);
+    expect(fatura([antiga], "2026-12").parcela.vencimento).toBe("2026-12-14");
+  });
+  it("ajusta dia 31 para último dia de fevereiro e mantém 31 em março", () => {
+    expect(vencimentoMensal("2027-02", 31)).toBe("2027-02-28");
+    expect(vencimentoMensal("2028-02", 31)).toBe("2028-02-29");
+    expect(vencimentoMensal("2027-03", 31)).toBe("2027-03-31");
+  });
+  it("não cria vencimentos para modelos sem data nem repete boletos variáveis", () => {
+    const { recorrencia: _recorrencia, ...semRecorrencia } = conta;
+    expect(faturasDoMes([semRecorrencia], "2026-11")).toEqual([]);
+    const variavel = { ...conta, centro: "variavel" as const, parcelas: [{ vencimento: "2026-11-14", valor: 450, paga: false }] };
+    expect(faturasDoMes([variavel], "2026-11")).toHaveLength(1);
+    expect(faturasDoMes([variavel], "2026-12")).toEqual([]);
+  });
+  it("paga apenas a ocorrência selecionada, guarda a data e não muda custo fixo", () => {
+    const db = { ...seed(), contas: [conta] };
+    const pago = pagarFatura(db, fatura(db.contas, "2026-11"), "2026-11-16");
+    expect(fatura(pago.contas, "2026-11").parcela).toEqual({ vencimento: "2026-11-14", valor: 150, paga: true, dataPagamento: "2026-11-16" });
+    expect(fatura(pago.contas, "2026-12").parcela.paga).toBe(false);
+    expect(despesasFixasMensais(pago)).toBe(150);
+    expect(pagarFatura(pago, fatura(db.contas, "2026-11"), "2026-11-16").contas[0]?.parcelas).toHaveLength(1);
+    const desfeito = desfazerPagamento(pago, fatura(pago.contas, "2026-11"));
+    expect(fatura(desfeito.contas, "2026-11").parcela.paga).toBe(false);
+    expect(fatura(desfeito.contas, "2026-11").parcela.dataPagamento).toBeUndefined();
+  });
+  it("rejeita pagamento sem data ou com data impossível", () => {
+    const db = { ...seed(), contas: [conta] };
+    expect(() => pagarFatura(db, fatura(db.contas, "2026-11"), "")).toThrow();
+    expect(() => pagarFatura(db, fatura(db.contas, "2026-11"), "2026-02-30")).toThrow();
+    expect(dataValida("2026-13-01")).toBe(false);
+  });
+  it("recebimentos aparecem no mês pago sem alterar o valor ou outros pedidos", () => {
+    const db = seed();
+    const pedido = db.orcamentos.find((o) => o.status === "aprovado" && !o.pago);
+    if (!pedido) throw new Error("Pedido ausente");
+    const recebido = receberPedido(db, pedido.id, "2027-01-05");
+    expect(receitasDoMes(recebido.orcamentos, "2027-01").map((o) => o.id)).toContain(pedido.id);
+    expect(recebido.orcamentos.find((o) => o.id === pedido.id)?.dataPagamento).toBe("2027-01-05");
+    expect(receitasDoMes(recebido.orcamentos, "2026-11").map((o) => o.id)).not.toContain(pedido.id);
+    expect(recebido.orcamentos.find((o) => o.id === pedido.id)?.linhas).toEqual(pedido.linhas);
+  });
+});

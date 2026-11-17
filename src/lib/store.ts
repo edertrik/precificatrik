@@ -78,7 +78,7 @@ export const FORMAS_PAGAMENTO = ["Dinheiro", "Pix", "Cartão de crédito", "Cart
 export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
 export const TIPOS_ENTREGA = ["Retirada balcão", "Entrega motoboy", "Correios", "Transportadora", "Instalação Trik"] as const;
 export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
-export type Parcela = { vencimento: string; valor: number; paga: boolean };
+export type Parcela = { vencimento: string; valor: number; paga: boolean; dataPagamento?: string };
 export type CentroDespesa = "fixa" | "variavel";
 export type ItemCustoMensal = { id: string; descricao: string; centro: CentroDespesa; valor: number; /** Percentual sobre o faturamento quando importado da planilha. */ percentual?: number };
 export type CustoMensal = { mes: string; faturamento: number; impostos: number; itens: ItemCustoMensal[]; /** Preço real praticado por linha de orçamento (id da linha), só para análise. */ precosReais?: Record<string, number> };
@@ -89,6 +89,8 @@ export type ContaPagar = {
   parcelas: Parcela[];
   centro?: CentroDespesa;
   valorMensal?: number;
+  /** Recorrência explícita; faturas pagas são materializadas em parcelas sem alterar outros meses. */
+  recorrencia?: { inicio: string; dia: number };
   /** Já cobrada pela mão de obra dos processos: fica fora do rateio fixo para não cobrar duas vezes. */
   apropriada?: boolean;
 };
