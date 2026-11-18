@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
 import { CustosMensais } from "@/components/custos-mensais";
+import { NovoClienteModal } from "@/components/cliente-form";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
 import { dataValida, desfazerPagamento, faturasDoMes, mesValido, pagarFatura, receitasDoMes, receberPedido, type Fatura } from "@/lib/financeiro";
 import { brl, dataBR, gerarParcelas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
@@ -26,6 +27,7 @@ function Financeiro() {
   const [mes, setMes] = useState(hoje.slice(0, 7));
   const [q, setQ] = useState("");
   const [nova, setNova] = useState(false);
+  const [novoFornecedor, setNovoFornecedor] = useState(false);
   const [editarId, setEditarId] = useState<string | null>(null);
   const novoForm = (centro: CentroDespesa = "fixa") => ({ descricao: "", fornecedorId: "", centro, total: 0, parcelas: 1, primeiro: `${mes}-14`, intervalo: 30 });
   const [form, setForm] = useState(() => novoForm());
@@ -111,16 +113,17 @@ function Financeiro() {
         </tbody></table></div>
       </TabsContent>
     </Tabs>
-    <Modal open={nova} onClose={() => setNova(false)} title={editarId ? "Editar despesa fixa" : form.centro === "fixa" ? "Nova despesa fixa" : "Nova despesa variável"}>
+    <Modal open={nova && !novoFornecedor} onClose={() => setNova(false)} title={editarId ? "Editar despesa fixa" : form.centro === "fixa" ? "Nova despesa fixa" : "Nova despesa variável"}>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Descrição" className="col-span-2"><input className="field" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} /></Field>
-        <Field label="Fornecedor" className="col-span-2"><select className="field" value={form.fornecedorId} onChange={(e) => setForm({ ...form, fornecedorId: e.target.value })}><option value="">—</option>{db.pessoas.filter((p) => p.tipo === "fornecedor").map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field>
+        <div className="col-span-2 flex items-end gap-2"><Field label="Fornecedor" className="min-w-0 flex-1"><select className="field" value={form.fornecedorId} onChange={(e) => setForm({ ...form, fornecedorId: e.target.value })}><option value="">—</option>{db.pessoas.filter((p) => p.tipo === "fornecedor").map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field><Button variant="outline" size="icon" aria-label="Cadastrar novo fornecedor" title="Cadastrar novo fornecedor" onClick={() => setNovoFornecedor(true)}><Plus size={16} /></Button></div>
         <Field label={form.centro === "fixa" ? "Valor mensal (R$)" : "Valor total (R$)"}><input className="field" type="number" min={0} step="0.01" value={form.total} onChange={(e) => setForm({ ...form, total: +e.target.value })} /></Field>
         <Field label={form.centro === "fixa" ? "Primeiro vencimento mensal" : "1º vencimento"}><input className="field" type="date" value={form.primeiro} onChange={(e) => setForm({ ...form, primeiro: e.target.value })} /></Field>
         {form.centro === "variavel" && <><Field label="Parcelas"><input className="field" type="number" min={1} max={48} value={form.parcelas} onChange={(e) => setForm({ ...form, parcelas: +e.target.value })} /></Field><Field label="Intervalo (dias)"><input className="field" type="number" min={1} value={form.intervalo} onChange={(e) => setForm({ ...form, intervalo: +e.target.value })} /></Field></>}
         <div className="col-span-2 flex justify-end"><Button onClick={salvar}>Salvar</Button></div>
       </div>
     </Modal>
+    <NovoClienteModal open={novoFornecedor} tipo="fornecedor" onClose={() => setNovoFornecedor(false)} onSalvo={(p) => setForm((atual) => ({ ...atual, fornecedorId: p.id }))} />
     <Modal open={pagamento !== null} onClose={() => setPagamento(null)} title={pagamento?.pedidoId ? "Registrar recebimento" : "Registrar pagamento"}>
       {pagamento?.fatura && <p className="mb-4 font-semibold">{pagamento.fatura.conta.descricao} · {brl(pagamento.fatura.parcela.valor)}</p>}
       <Field label={pagamento?.pedidoId ? "Data do recebimento" : "Data do pagamento"}><input className="field" type="date" value={dataPagamento} onChange={(e) => setDataPagamento(e.target.value)} /></Field>

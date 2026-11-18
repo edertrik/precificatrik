@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Search as SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Modal } from "@/components/kit";
+import { Button } from "@/components/ui/button";
 import { buscarCNPJ, uid, update, type Pessoa } from "@/lib/store";
 
 const vazio = (): Pessoa => ({
@@ -13,18 +14,20 @@ export function NovoClienteModal({
   onClose,
   onSalvo,
   nomeInicial = "",
+  tipo = "cliente",
 }: {
   open: boolean;
   onClose: () => void;
   onSalvo: (p: Pessoa) => void;
   nomeInicial?: string;
+  tipo?: Pessoa["tipo"];
 }) {
   const [p, setP] = useState<Pessoa>(vazio);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (open) setP({ ...vazio(), nome: nomeInicial });
-  }, [open, nomeInicial]);
+    if (open) setP({ ...vazio(), nome: nomeInicial, tipo });
+  }, [open, nomeInicial, tipo]);
 
   const set = (k: keyof Pessoa, v: string | boolean) => setP((atual) => ({ ...atual, [k]: v }));
 
@@ -50,18 +53,18 @@ export function NovoClienteModal({
 
   const salvar = () => {
     if (!p.nome.trim()) {
-      toast.error("Informe o nome do cliente");
+      toast.error(`Informe o nome do ${tipo}`);
       return;
     }
-    const novo: Pessoa = { ...p, id: uid(), tipo: "cliente", nome: p.nome.trim() };
+    const novo: Pessoa = { ...p, id: uid(), tipo, nome: p.nome.trim() };
     update((d) => ({ ...d, pessoas: [...d.pessoas, novo] }));
-    toast.success("Cliente cadastrado");
+    toast.success(tipo === "fornecedor" ? "Fornecedor cadastrado" : "Cliente cadastrado");
     onSalvo(novo);
     onClose();
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Cadastrar novo cliente" wide>
+    <Modal open={open} onClose={onClose} title={`Cadastrar novo ${tipo}`} wide>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Pessoa">
           <select className="field" value={p.pf ? "pf" : "pj"} onChange={(e) => set("pf", e.target.value === "pf")}>
@@ -73,10 +76,10 @@ export function NovoClienteModal({
           <div className="flex gap-2">
             <input className="field" value={p.documento} onChange={(e) => set("documento", e.target.value)} />
             {!p.pf && (
-              <button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={buscar}>
+              <Button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={buscar}>
                 <SearchIcon size={14} />
                 {busy ? "Buscando..." : "Buscar CNPJ"}
-              </button>
+              </Button>
             )}
           </div>
         </Field>
@@ -89,8 +92,8 @@ export function NovoClienteModal({
         <Field label="Endereço" className="sm:col-span-2"><input className="field" value={p.endereco} onChange={(e) => set("endereco", e.target.value)} /></Field>
         <Field label="Observações" className="sm:col-span-2"><textarea className="field" rows={3} value={p.observacoes} onChange={(e) => set("observacoes", e.target.value)} /></Field>
         <div className="flex justify-end gap-2 sm:col-span-2">
-          <button className="btn btn-ghost" onClick={onClose}>Cancelar</button>
-          <button className="btn btn-primary" onClick={salvar}>Salvar cliente</button>
+          <Button className="btn btn-ghost" onClick={onClose}>Cancelar</Button>
+          <Button className="btn btn-primary" onClick={salvar}>Salvar {tipo}</Button>
         </div>
       </div>
     </Modal>

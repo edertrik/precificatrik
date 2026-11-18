@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Inline supplier creation reuses the contact form with an explicit person type; hide the bill modal without resetting its state and select the returned supplier ID to preserve the unfinished bill.
 - App data lives in a browser-local store (src/lib/store.ts) for v1; why: no login requested yet, move to Lovable Cloud when multi-device/users are needed.
 - Company identity and theme preferences use the existing local store with optional additive fields; why: preserve existing browser data without introducing account requirements.
 - Budget PDFs render through a dedicated print-only document and shared company-details formatter; why: editable controls and interface themes must not clip or obscure printed business details.

@@ -65,3 +65,7 @@
 - [x] Repetir contas fixas mensalmente com vencimento configurado, preservando faturas antigas.
 - [x] Registrar data de pagamento por fatura e recebimento, filtrando pelo mês.
 - [x] Testar recorrência, meses, pagamento e persistência nas telas.
+
+# Fornecedor na conta a pagar
+- [x] Cadastrar fornecedor ao lado da seleção, mantendo a conta preenchida e selecionando o novo cadastro.
+- [x] Verificar cadastro e salvamento em despesas fixas e variáveis.
