@@ -43,7 +43,7 @@ use the editor.
 - Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
 - Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.
 - Process price is the sole direct process cost; stored stage times and hourly rates do not enter custoLinha, while apropriada expenses stay excluded from fixed allocation; why: avoid charging labour twice.
-- Complete the inactive starter catalog on local-store hydration using name and category as its identity, adopting uncategorized legacy rows without repricing them; why: every requested category must remain available without losing existing data.
+- Initialize catalog updates once before hydration completes; after the spreadsheet migration, never refill the old starter catalog. Excel imports preserve IDs, blank prices and unmatched items and use row order; why: price edits and future additions must survive reloads.
 - Version product-list cleanup independently of other catalog migrations; why: replacing products must preserve material, finish and process records and retained product IDs.
 - Hourly labour rate can be derived (empresa.valorHoraAutomatico): fixed expenses flagged apropriada + equipment depreciation (empresa.equipamentos) divided by empresa.horasProdutivas; why: the same costs must not also enter the revenue-based fixed allocation.
 - Process prices live in Itens > Processos; fixed-cost allocation is derived only from Financeiro fixed expenses; why: one source of truth avoids duplicated cost entry.

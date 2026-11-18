@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Icone, ICONES, Modal, PageHeader, Search, match } from "@/components/kit";
 import { importarPlanilhaTrik } from "@/lib/planilha-trik";
-import { ABAS, aplicarImport, linhasExport, type Linha } from "@/lib/itens-excel";
+import { ABAS, aplicarImport, lerListaOriginal, linhasExport, type Linha } from "@/lib/itens-excel";
 import { Button } from "@/components/ui/button";
 import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
 
@@ -64,7 +64,9 @@ async function exportar(d: DB) {
   for (const { aba, nome, colunas } of ABAS) {
     const ws = wb.addWorksheet(nome);
     ws.columns = colunas.map((c) => ({ header: c, key: c, width: c === "nome" ? 34 : c === "id" ? 14 : 14 }));
-    ws.getRow(1).font = { bold: true };
+    ws.getRow(1).font = { bold: true, name: "Arial" };
+    ws.views = [{ state: "frozen", ySplit: 1 }];
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: colunas.length } };
     linhasExport(d, aba).forEach((l) => ws.addRow(l));
   }
   const buf = await wb.xlsx.writeBuffer();
@@ -83,13 +85,21 @@ async function importar(f: File) {
       const ws = wb.getWorksheet(nome); if (!ws) continue;
       const cab = (ws.getRow(1).values as unknown[]).map((v) => String(v ?? "").trim().toLowerCase());
       const linhas: Linha[] = [];
-      ws.eachRow((r, n) => { if (n === 1) return; const l: Linha = {}; (r.values as unknown[]).forEach((v, i) => { if (cab[i]) l[cab[i]!] = (v && typeof v === "object" && "result" in v ? (v as { result: never }).result : v) as never; }); linhas.push(l); });
+      ws.eachRow((r, n) => { if (n === 1) return; const l: Linha = {}; (r.values as unknown[]).forEach((v, i) => { const coluna = cab[i]; if (coluna) l[coluna] = (v && typeof v === "object" && "result" in v ? (v as { result: never }).result : v) as never; }); linhas.push(l); });
       dados[aba] = linhas;
     }
+    if (!Object.keys(dados).length) {
+      for (const ws of wb.worksheets) {
+        const rows: unknown[][] = [];
+        for (let n = 1; n <= ws.rowCount; n++) rows.push(Array.from({ length: 12 }, (_, c) => { const v = ws.getRow(n).getCell(c + 1).value; return v && typeof v === "object" && "result" in v ? v.result : v; }));
+        Object.assign(dados, lerListaOriginal(rows));
+      }
+    }
+    if (!Object.keys(dados).length) throw new Error("Formato não reconhecido. Use a lista original ou o Excel exportado em Itens.");
     let r = { atualizados: 0, novos: 0 };
     update((d) => { const x = aplicarImport(d, dados, uid); r = x; return x.db; });
     toast.success(`Importado: ${r.atualizados} itens atualizados, ${r.novos} novos`);
-  } catch { toast.error("Não consegui ler a planilha. Use o arquivo exportado por aqui."); }
+  } catch (e) { toast.error(e instanceof Error ? e.message : "Não consegui ler a planilha."); }
 }
 
 export function Itens() {

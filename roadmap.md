@@ -69,3 +69,8 @@
 # Fornecedor na conta a pagar
 - [x] Cadastrar fornecedor ao lado da seleção, mantendo a conta preenchida e selecionando o novo cadastro.
 - [x] Verificar cadastro e salvamento em despesas fixas e variáveis.
+
+# Atualização da lista por Excel
+- [x] Aplicar nomes, sequência e valores da nova planilha sem excluir cadastros ou alterar aprovados.
+- [x] Aceitar a planilha original e exportar um modelo com quatro abas para futuras atualizações.
+- [x] Conferir atualização de preços, novos itens, ordem e persistência.

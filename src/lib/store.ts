@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { normalizeTheme, type ThemeId } from "./themes";
 import { importarCatalogo, somenteLista } from "./catalogo";
 import { inicializarModeloDespesasFixas } from "./modelo-despesas-fixas";
+import { inicializarListaAtualizada } from "./lista-atualizacao";
 
 export type Unidade = "m2" | "un";
 export const UNIDADES_MEDIDA = ["un", "m", "m²", "ml (metro linear)", "cm", "mm", "kg", "g", "L", "mL", "h", "min", "serviço", "pacote", "folha", "par", "kit"] as const;
@@ -157,6 +158,7 @@ export type DB = {
   produtosListaVersao?: number;
   custosSimplificadosVersao?: number;
   modeloDespesasFixasVersao?: number;
+  listaPlanilhaVersao?: number;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -264,7 +266,8 @@ function load(): DB {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? (JSON.parse(raw) as DB) : seed();
-    state = sincronizarCustos(inicializarModeloDespesasFixas(aplicarCustosSimplificados(somenteLista(importarCatalogo({ ...parsed, tema: normalizeTheme(parsed.tema) })))));
+    const catalogo = parsed.listaPlanilhaVersao === 1 ? parsed : somenteLista(importarCatalogo(parsed));
+    state = sincronizarCustos(inicializarListaAtualizada(inicializarModeloDespesasFixas(aplicarCustosSimplificados({ ...catalogo, tema: normalizeTheme(parsed.tema) }))));
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     state = seed();
