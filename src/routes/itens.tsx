@@ -200,6 +200,7 @@ export function Itens() {
           <Field label="Cobrança" className="col-span-2"><select className="field" value={mat.unidade} onChange={(e) => setMat({ ...mat, unidade: e.target.value as Material["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
           <Extra v={mat} set={setMat} campos={["categoria", "medida", "fornecedor", "dimensoes", "perda"]} />
           <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={mat.produtos} onChange={(v) => setMat({ ...mat, produtos: v })} /></Field>
+          <Field label="Aparece nos processos (vazio = todos)" className="col-span-2"><Checks opts={db.processos} value={mat.processos ?? []} onChange={(v) => setMat({ ...mat, processos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!mat.nome) return; salvarItem("materiais", mat); setMat(null); }} /></div>
         </div>)}
       </Modal>
@@ -223,6 +224,7 @@ export function Itens() {
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={proc.preco} onChange={(e) => setProc({ ...proc, preco: +e.target.value })} /></Field>
           <Field label="Cobrança"><select className="field" value={proc.unidade} onChange={(e) => setProc({ ...proc, unidade: e.target.value as Processo["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
           <Extra v={proc} set={setProc} campos={["setor", "maquina", "funcionario", "categoria"]} />
+          <Field label="Aparece nos produtos (vazio = todos)" className="col-span-2"><Checks opts={db.produtos} value={proc.produtos ?? []} onChange={(v) => setProc({ ...proc, produtos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!proc.nome) return; salvarItem("processos", proc); setProc(null); }} /></div>
         </div>)}
       </Modal>

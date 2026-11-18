@@ -23,6 +23,8 @@ export type Pessoa = {
 };
 export type Produto = { id: string; nome: string; icone: string } & CadastroExtra;
 export type Material = {
+  /** Processos em que o material aparece; vazio = todos. */
+  processos?: string[];
   id: string;
   nome: string;
   quantidade: number;
@@ -41,7 +43,7 @@ export type Acabamento = {
 export type Etapa = "corte" | "impressao" | "acabamento";
 export const ETAPAS: { id: Etapa; nome: string }[] = [{ id: "corte", nome: "Corte" }, { id: "impressao", nome: "Impressão" }, { id: "acabamento", nome: "Acabamento" }];
 /** tempos: minutos de mão de obra por unidade do processo (m² ou peça), por etapa. */
-export type Processo = { id: string; nome: string; preco: number; unidade: Unidade; tempos?: Partial<Record<Etapa, number>> } & CadastroExtra;
+export type Processo = { id: string; nome: string; preco: number; unidade: Unidade; /** Produtos em que o processo aparece; vazio = todos. */ produtos?: string[]; tempos?: Partial<Record<Etapa, number>> } & CadastroExtra;
 export type LinhaOrc = {
   id: string;
   quant: number;
