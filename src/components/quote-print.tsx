@@ -1,5 +1,5 @@
 import { companyDetails } from "@/lib/company";
-import { brl, dataBR, precoUnit, saldoOrc, subtotal, totalOrc, type DB, type Orcamento } from "@/lib/store";
+import { materiaisLinha, brl, dataBR, precoUnit, saldoOrc, subtotal, totalOrc, type DB, type Orcamento } from "@/lib/store";
 
 export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
   const e = companyDetails(db.empresa);
@@ -25,7 +25,7 @@ export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
     {orc.descricao && <section className="quote-customer"><h2>Descrição do serviço</h2><p style={{ whiteSpace: "pre-line" }}>{orc.descricao}</p></section>}
     <table><thead><tr><th>Item</th><th>Qtd.</th><th>Descrição</th><th>Dimensões (m)</th><th>Unitário</th><th>Subtotal</th></tr></thead>
       <tbody>{orc.linhas.map((l, i) => <tr key={l.id}><td>{i + 1}</td><td>{l.quant}</td><td>
-        <strong>{name(db.produtos, l.produtoId)}</strong><p>{name(db.materiais, l.materialId)}</p><p>{name(db.processos, l.processoId)}</p>
+        <strong>{name(db.produtos, l.produtoId)}</strong><p>{materiaisLinha(l).map((m) => name(db.materiais, m)).join(" + ")}</p><p>{name(db.processos, l.processoId)}</p>
         {l.acabamentoIds.length > 0 && <p>{l.acabamentoIds.map((a) => name(db.acabamentos, a)).join(", ")}</p>}
       </td><td>{l.altura} × {l.largura}</td><td>{brl(precoUnit(db, l, orc.pagamento?.forma))}</td><td>{brl(subtotal(db, l, orc.pagamento?.forma))}</td></tr>)}</tbody>
     </table>

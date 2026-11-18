@@ -12,7 +12,7 @@ import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { QuotePrintInterno } from "@/components/quote-print-interno";
 import { linhasReais } from "@/lib/custos-mensais";
-import { ativo, brl, dataBR, precoUnit, precoBase, cobraPorM2, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -99,7 +99,7 @@ function Editor() {
       extras: [criacao > 0 && `Criação de arte: ${brl(criacao)}`, ent.tipo && `Entrega: ${ent.tipo}${ent.valor ? ` — ${brl(ent.valor)}` : ""}`, pag.forma && `Pagamento: ${pag.forma}${pag.forma === "Boleto parcelado" && pag.parcelas ? ` em ${pag.parcelas}x` : ""}`, pag.entrada ? `Entrada: ${brl(pag.entrada)} · Saldo a pagar: ${brl(saldo)}` : ""].filter(Boolean) as string[],
       empresa: { nome: e.nome, logo: e.logo, linhas: [e.nomeFantasia, ...e.registros, e.endereco, e.contatos].filter(Boolean) },
       linhas: orc.linhas.map((l) => ({ quant: l.quant, unitario: precoUnit(db, l, pag.forma), subtotal: subtotal(db, l, pag.forma), dimensoes: `${l.altura} × ${l.largura} m`,
-        descricao: [nomeDe(db.produtos, l.produtoId), nomeDe(db.materiais, l.materialId), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(" · ") })),
+        descricao: [nomeDe(db.produtos, l.produtoId), materiaisLinha(l).map((m) => nomeDe(db.materiais, m)).join(" + "), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(" · ") })),
     };
     try {
       const r = await compartilhar({ data: { token: orc.linkToken, snapshot } });
@@ -115,7 +115,7 @@ function Editor() {
   const whatsapp = () => {
     if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
     const txt = `*${db.empresa.nome}* - Orçamento #${orc.numero}\n` + orc.linhas.map((l, i) =>
-      `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} ${nomeDe(db.materiais, l.materialId)} ${l.altura}x${l.largura}m - ${brl(subtotal(db, l, pag.forma))}`).join("\n") + (criacao > 0 ? `\nCriação de arte: ${brl(criacao)}` : "") + (ent.tipo ? `\nEntrega: ${ent.tipo}${ent.valor ? " - " + brl(ent.valor) : ""}` : "") + (pag.forma ? `\nPagamento: ${pag.forma}` : "") + `\n*Total: ${brl(total)}*` + (pag.entrada ? `\nEntrada: ${brl(pag.entrada)}\n*Saldo: ${brl(saldo)}*` : "");
+      `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} ${materiaisLinha(l).map((m) => nomeDe(db.materiais, m)).join(" + ")} ${l.altura}x${l.largura}m - ${brl(subtotal(db, l, pag.forma))}`).join("\n") + (criacao > 0 ? `\nCriação de arte: ${brl(criacao)}` : "") + (ent.tipo ? `\nEntrega: ${ent.tipo}${ent.valor ? " - " + brl(ent.valor) : ""}` : "") + (pag.forma ? `\nPagamento: ${pag.forma}` : "") + `\n*Total: ${brl(total)}*` + (pag.entrada ? `\nEntrada: ${brl(pag.entrada)}\n*Saldo: ${brl(saldo)}*` : "");
     const tel = (cliente?.telefone ?? "").replace(/\D/g, "");
     window.open(`https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(txt)}`, "_blank");
   };
@@ -217,19 +217,19 @@ function Editor() {
           </thead>
           <tbody>
             {orc.linhas.map((l, i) => {
-              const mats = db.materiais.filter((m) => (ativo(m) || m.id === l.materialId) && (!l.produtoId || m.produtos.includes(l.produtoId)));
-              const acabs = db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && (!l.materialId || a.materiais.includes(l.materialId)));
+              const mats = db.materiais.filter((m) => (ativo(m) || materiaisLinha(l).includes(m.id)) && (!l.produtoId || m.produtos.includes(l.produtoId)));
+              const selMats = materiaisLinha(l);
+              const acabs = db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && (!selMats.length || selMats.some((m) => a.materiais.includes(m))));
               return (
                 <tr key={l.id} className="align-top">
                   <td className="p-1 pt-3 text-center text-muted-foreground">{i + 1}</td>
                   <td className="w-16 p-1"><input className="field" type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
-                  <td className="p-1"><select aria-label="Produto" className="field" value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, materialId: "", acabamentoIds: [] })}>
+                  <td className="p-1"><select aria-label="Produto" className="field" value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
                     <option value="">—</option>{db.produtos.filter((p) => ativo(p) || p.id === l.produtoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="p-1"><select aria-label="Material" className="field" value={l.materialId} onChange={(e) => setLinha(l.id, { materialId: e.target.value, acabamentoIds: [] })}>
-                    <option value="">—</option>{mats.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
+                  <td className="p-1"><Acabs label="Material" vazio="Nenhum material para este produto" opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /></td>
                   <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value })}>
                     <option value="">—</option>{db.processos.filter((p) => ativo(p) || p.id === l.processoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="w-48 p-1"><Acabs opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
+                  <td className="w-48 p-1"><Acabs label="Acabamento" vazio="Nenhum acabamento para o material" opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
                   <td className="w-32 p-1">
                     <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}
                       value={l.precoManual ?? precoBase(db, l, pag.forma)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
@@ -298,22 +298,26 @@ function Editor() {
 
 const nomeDe = (arr: { id: string; nome: string }[], id: string) => arr.find((x) => x.id === id)?.nome ?? "";
 
-function Acabs({ opts, value, onChange }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void }) {
+function Acabs({ opts, value, onChange, label, vazio }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void; label: string; vazio: string }) {
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const vis = opts.filter((o) => norm(o.nome).includes(norm(q)));
   const sel = opts.filter((o) => value.includes(o.id));
   return (
     <div className="relative">
-      <button type="button" className="field min-h-[38px] text-left" onClick={() => setOpen(!open)}>
+      <button type="button" aria-label={label} className="field min-h-[38px] text-left" onClick={() => setOpen(!open)}>
         {sel.length === 0 ? <span className="text-muted-foreground">—</span> : sel.length === 1 ? sel[0]?.nome : sel.map((s, i) => <div key={s.id}>{i + 1}- {s.nome}</div>)}
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 max-h-56 w-56 overflow-y-auto rounded-md border bg-popover p-2 shadow-lg">
-          {opts.map((o) => (
+        <div className="absolute z-20 mt-1 max-h-72 w-64 overflow-y-auto rounded-md border bg-popover p-2 shadow-lg">
+          <input autoFocus aria-label={`Buscar ${label.toLowerCase()}`} className="field mb-1" placeholder="Buscar..." value={q} onChange={(e) => setQ(e.target.value)} />
+          {vis.map((o) => (
             <label key={o.id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-muted">
               <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />{o.nome}
             </label>
           ))}
-          {!opts.length && <p className="text-xs text-muted-foreground">Escolha o material primeiro</p>}
+          {!vis.length && <p className="text-xs text-muted-foreground">{opts.length ? "Nada encontrado" : vazio}</p>}
           <button className="btn btn-ghost mt-1 w-full py-1 text-xs" onClick={() => setOpen(false)}>OK</button>
         </div>
       )}

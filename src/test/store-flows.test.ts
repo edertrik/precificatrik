@@ -75,3 +75,12 @@ describe("entrega e entrada", () => {
   it("soma o valor da entrega ao total", () => expect(_t(db, o)).toBe(25));
   it("desconta a entrada do total no saldo", () => expect(_s(db, o)).toBe(15));
 });
+
+import { custoLinha as _custo, seed as _seed } from "@/lib/store";
+describe("vários materiais na mesma linha", () => {
+  it("soma o custo de todos os materiais", () => {
+    const db = _seed();
+    const base = { id: "x", quant: 1, produtoId: "placa", materialId: "vf", processoId: "", acabamentoIds: [], altura: 1, largura: 1 };
+    expect(_custo(db, { ...base, materiaisExtras: ["vbb"] })).toBeCloseTo(_custo(db, base) + _custo(db, { ...base, materialId: "vbb" }));
+  });
+});

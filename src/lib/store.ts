@@ -46,6 +46,8 @@ export type LinhaOrc = {
   quant: number;
   produtoId: string;
   materialId: string;
+  /** Materiais adicionais da mesma linha (ex.: chapa + adesivo); custos somados ao principal. */
+  materiaisExtras?: string[];
   processoId: string;
   acabamentoIds: string[];
   altura: number;
@@ -323,12 +325,17 @@ export function percentualCustoFixo(db: DB): number {
   return previsto > 0 && custo / previsto + impostos < 1 ? custo / previsto : 0;
 }
 
+export const materiaisLinha = (l: LinhaOrc) => [l.materialId, ...(l.materiaisExtras ?? [])].filter((x, i, a) => x && a.indexOf(x) === i);
+
 export function custoLinha(db: DB, l: LinhaOrc): number {
   if (l.congelado) return l.congelado.custo;
   const area = (l.altura || 0) * (l.largura || 0);
-  const mat = db.materiais.find((m) => m.id === l.materialId);
   const proc = db.processos.find((p) => p.id === l.processoId);
-  const precoMat = mat ? (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (1 + Math.max(0, mat.perda ?? 0) / 100) : 0;
+  let precoMat = 0;
+  for (const id of materiaisLinha(l)) {
+    const mat = db.materiais.find((m) => m.id === id);
+    if (mat) precoMat += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (1 + Math.max(0, mat.perda ?? 0) / 100);
+  }
   const precoProc = proc ? (proc.unidade === "m2" ? proc.preco * area : proc.preco) : 0;
   let acab = 0;
   for (const id of l.acabamentoIds) {
