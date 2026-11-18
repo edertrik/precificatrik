@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { themes, normalizeTheme } from "@/lib/themes";
 import { Field, PageHeader } from "@/components/kit";
+import { DiagnosticoMarkup } from "@/components/diagnostico-markup";
 import { percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
 
 export const Route = createFileRoute("/configuracoes")({
@@ -107,6 +108,7 @@ function Config() {
             <Field label="Faturamento previsto mensal (R$)"><input className="field" type="number" min={0} step="0.01" value={e.faturamentoPrevistoMensal ?? 0} onChange={(x) => setE("faturamentoPrevistoMensal", Math.max(0, +x.target.value))} /></Field>
             <div className="col-span-2 text-sm text-muted-foreground">Custo fixo sobre as vendas: {(custoPercentual * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%</div>
             {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">Informe um faturamento previsto maior que o custo fixo, com espaço para os impostos; o rateio ainda não está aplicado aos preços.</p>}
+            <div className="col-span-2"><DiagnosticoMarkup /></div>
           </div>
           {outrosImpostos.length > 0 && <Lista titulo="Outros impostos" campo="percentual" rotulo="%" itens={outrosImpostos.map((i) => ({ id: i.id, nome: i.nome, valor: i.percentual }))}
             onAdd={() => update((d) => ({ ...d, impostos: [...d.impostos, { id: uid(), nome: "Novo imposto", percentual: 0 }] }))}

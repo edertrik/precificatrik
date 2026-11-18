@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ClipboardList, CheckCircle2, Receipt, Target } from "lucide-react";
 import { PageHeader } from "@/components/kit";
 import { SaudeFinanceira } from "@/components/saude-financeira";
+import { DiagnosticoMarkup } from "@/components/diagnostico-markup";
 import { brl, dataBR, totalOrc, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
@@ -80,7 +81,8 @@ function Painel() {
           <p className="mt-3 text-xs text-muted-foreground">Calculado com custo fixo mensal e margem definidos em Configurações.</p>
         </div>
       </div>
-      <div className="mt-10 border-t pt-6"><SaudeFinanceira /></div>
+      <div className="mt-10 border-t pt-6"><DiagnosticoMarkup /></div>
+      <div className="mt-6"><SaudeFinanceira /></div>
     </div>
   );
 }
