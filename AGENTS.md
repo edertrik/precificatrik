@@ -46,7 +46,7 @@ use the editor.
 - Complete the inactive starter catalog on local-store hydration using name and category as its identity, adopting uncategorized legacy rows without repricing them; why: every requested category must remain available without losing existing data.
 - Version product-list cleanup independently of other catalog migrations; why: replacing products must preserve material, finish and process records and retained product IDs.
 - Hourly labour rate can be derived (empresa.valorHoraAutomatico): fixed expenses flagged apropriada + equipment depreciation (empresa.equipamentos) divided by empresa.horasProdutivas; why: the same costs must not also enter the revenue-based fixed allocation.
-- Process prices and equipment/payroll settings live in Itens > Processos; /custos-processo redirects there; why: one screen per cost object.
+- Process prices live in Itens > Processos; fixed-cost allocation is derived only from Financeiro fixed expenses; why: one source of truth avoids duplicated cost entry.
 - Installation selected as delivery uses the existing entrega.valor charge with an installation-specific input label; why: preserve saved quotes and include the service once in totals and customer documents.
 
 - Apply bulk process/material initialization through a versioned local migration, leaving subsequent edits intact; why: existing browser records need the requested baseline without overwriting future adjustments.

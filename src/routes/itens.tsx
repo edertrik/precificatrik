@@ -7,7 +7,6 @@ import { importarPlanilhaTrik } from "@/lib/planilha-trik";
 import { ABAS, aplicarImport, linhasExport, type Linha } from "@/lib/itens-excel";
 import { Button } from "@/components/ui/button";
 import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
-import { CustoMaoDeObra } from "@/components/custo-mao-de-obra";
 
 export const Route = createFileRoute("/itens")({
   head: () => ({
@@ -171,7 +170,6 @@ export function Itens() {
           </tbody></table>
         )}
       </div>
-      {aba === "processos" && <CustoMaoDeObra />}
 
       <Modal open={!!prod} onClose={() => setProd(null)} title="Produto">
         {prod && (<div className="space-y-3">
