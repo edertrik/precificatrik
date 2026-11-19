@@ -55,3 +55,15 @@ describe("lista de materiais novembro 2026", () => {
     expect(precoUnit(inicializarListaAtualizada(db), line)).toBe(precoUnit(db, line));
   });
 });
+import { excluirForaDaLista } from "@/lib/lista-atualizacao";
+describe("exclusão dos itens fora da planilha", () => {
+  it("deixa só os itens da planilha e não repete depois", () => {
+    const d = excluirForaDaLista(inicializarListaAtualizada(seed()));
+    expect(d.processos).toHaveLength(10);
+    expect(d.materiais).toHaveLength(69);
+    expect(d.acabamentos).toHaveLength(35);
+    expect(d.produtos).toHaveLength(39);
+    const extra = { ...d, materiais: [...d.materiais, { id: "x", nome: "Novo", preco: 1, quantidade: 0, unidade: "m2" as const, produtos: [] }] };
+    expect(excluirForaDaLista(extra).materiais).toHaveLength(70);
+  });
+});
