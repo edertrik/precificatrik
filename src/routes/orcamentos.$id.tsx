@@ -217,11 +217,13 @@ function Editor() {
           </thead>
           <tbody>
             {orc.linhas.map((l, i) => {
-              const procs = db.processos.filter((p) => (ativo(p) || p.id === l.processoId) && (!l.produtoId || !p.produtos?.length || p.produtos.includes(l.produtoId)));
-              const procLigado = !!l.processoId && db.materiais.some((m) => m.processos?.includes(l.processoId));
-              const mats = db.materiais.filter((m) => (ativo(m) || materiaisLinha(l).includes(m.id)) && (!l.produtoId || m.produtos.includes(l.produtoId)) && (!procLigado || !!m.processos?.includes(l.processoId)));
+              const cat = (x?: { categoria?: string }) => (x?.categoria ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+              const catProd = cat(db.produtos.find((p) => p.id === l.produtoId));
+              const mesmaCat = (x: { categoria?: string }) => !catProd || !cat(x) || cat(x) === catProd || cat(x).startsWith("tercei") || cat(x).startsWith("terceri");
               const selMats = materiaisLinha(l);
-              const acabs = db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && (!selMats.length || selMats.some((m) => a.materiais.includes(m))));
+              const procs = db.processos.filter((p) => (ativo(p) || p.id === l.processoId) && (!l.produtoId || (p.produtos?.length ? p.produtos.includes(l.produtoId) : mesmaCat(p))));
+              const mats = !l.processoId ? [] : db.materiais.filter((m) => (ativo(m) || selMats.includes(m.id)) && (m.processos?.length ? m.processos.includes(l.processoId) : m.produtos.length ? m.produtos.includes(l.produtoId) : mesmaCat(m)));
+              const acabs = !selMats.length ? [] : db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && (a.materiais.length ? selMats.some((m) => a.materiais.includes(m)) : mesmaCat(a)));
               return (
                 <tr key={l.id} className="align-top">
                   <td className="p-1 pt-3 text-center text-muted-foreground">{i + 1}</td>
@@ -230,8 +232,8 @@ function Editor() {
                     <option value="">—</option>{db.produtos.filter((p) => ativo(p) || p.id === l.produtoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value, materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
                     <option value="">—</option>{procs.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="p-1"><Acabs label="Material" vazio="Nenhum material para este produto" opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /></td>
-                  <td className="w-48 p-1"><Acabs label="Acabamento" vazio="Nenhum acabamento para o material" opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
+                  <td className="p-1"><Acabs label="Material" vazio={l.processoId ? "Nenhum material para este processo" : "Escolha o processo primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /></td>
+                  <td className="w-48 p-1"><Acabs label="Acabamento" vazio={selMats.length ? "Nenhum acabamento para o material" : "Escolha o material primeiro"} opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
                   <td className="w-32 p-1">
                     <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}
                       value={l.precoManual ?? precoBase(db, l, pag.forma)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
