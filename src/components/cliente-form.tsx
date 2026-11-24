@@ -3,11 +3,79 @@ import { Search as SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Modal } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { buscarCNPJ, uid, update, type Pessoa } from "@/lib/store";
+import { buscarCNPJ, enderecoPessoa, uid, update, type Pessoa } from "@/lib/store";
 
 const vazio = (): Pessoa => ({
   id: "", tipo: "cliente", pf: false, documento: "", nome: "", contato: "", telefone: "", email: "", endereco: "", observacoes: "",
 });
+
+type DadosReceita = Awaited<ReturnType<typeof buscarCNPJ>>;
+
+/** Preenche todos os campos com o cadastro da Receita, mantendo o que a Receita não informar. */
+export function preencherReceita(atual: Pessoa, r: DadosReceita): Pessoa {
+  const v = (novo: string, velho: string | undefined) => novo || velho || "";
+  return {
+    ...atual,
+    nome: v(r.nome, atual.nome), nomeFantasia: v(r.nomeFantasia, atual.nomeFantasia),
+    contato: v(atual.contato, r.contato), telefone: v(r.telefone, atual.telefone), email: v(r.email, atual.email),
+    logradouro: v(r.logradouro, atual.logradouro), numero: v(r.numero, atual.numero), complemento: v(r.complemento, atual.complemento),
+    bairro: v(r.bairro, atual.bairro), cidade: v(r.cidade, atual.cidade), uf: v(r.uf, atual.uf), cep: v(r.cep, atual.cep),
+    endereco: r.endereco || atual.endereco,
+  };
+}
+
+export function CamposPessoa({ p, set, busy, buscar, tipoSelect }: {
+  p: Pessoa; set: (k: keyof Pessoa, v: string | boolean) => void; busy: boolean; buscar: () => void; tipoSelect?: boolean;
+}) {
+  const txt = (k: keyof Pessoa, label: string, className?: string, type = "text") => (
+    <Field label={label} {...(className ? { className } : {})}>
+      <input className="field" type={type} value={(p[k] as string | undefined) ?? ""} onChange={(e) => set(k, e.target.value)} />
+    </Field>
+  );
+  const semPartes = !p.logradouro && !p.cidade && !p.bairro && !p.numero;
+  return (
+    <>
+      {tipoSelect && (
+        <Field label="Tipo">
+          <select className="field" value={p.tipo} onChange={(e) => set("tipo", e.target.value)}>
+            <option value="cliente">Cliente</option><option value="fornecedor">Fornecedor</option>
+          </select>
+        </Field>
+      )}
+      <Field label="Pessoa">
+        <select className="field" value={p.pf ? "pf" : "pj"} onChange={(e) => set("pf", e.target.value === "pf")}>
+          <option value="pj">Jurídica (CNPJ)</option>
+          <option value="pf">Física (CPF)</option>
+        </select>
+      </Field>
+      <Field label={p.pf ? "CPF" : "CNPJ"} className={tipoSelect ? "sm:col-span-2" : undefined}>
+        <div className="flex gap-2">
+          <input className="field" value={p.documento} onChange={(e) => set("documento", e.target.value)} />
+          {!p.pf && (
+            <Button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={buscar}>
+              <SearchIcon size={14} />
+              {busy ? "Buscando..." : "Buscar CNPJ"}
+            </Button>
+          )}
+        </div>
+      </Field>
+      {txt("nome", "Nome / Razão social", "sm:col-span-2")}
+      {!p.pf && txt("nomeFantasia", "Nome fantasia", "sm:col-span-2")}
+      {txt("contato", "Contato")}
+      {txt("telefone", "Telefone / WhatsApp")}
+      {txt("email", "E-mail", "sm:col-span-2", "email")}
+      {txt("cep", "CEP")}
+      {txt("logradouro", "Rua")}
+      {txt("numero", "Número")}
+      {txt("complemento", "Complemento")}
+      {txt("bairro", "Bairro")}
+      {txt("cidade", "Cidade")}
+      {txt("uf", "UF")}
+      {semPartes && p.endereco ? txt("endereco", "Endereço anterior", "sm:col-span-2") : null}
+      <Field label="Observações" className="sm:col-span-2"><textarea className="field" rows={3} value={p.observacoes} onChange={(e) => set("observacoes", e.target.value)} /></Field>
+    </>
+  );
+}
 
 export function NovoClienteModal({
   open,
@@ -35,14 +103,7 @@ export function NovoClienteModal({
     setBusy(true);
     try {
       const r = await buscarCNPJ(p.documento);
-      setP((atual) => ({
-        ...atual,
-        nome: atual.nome || r.nome,
-        telefone: atual.telefone || r.telefone,
-        email: atual.email || r.email,
-        endereco: atual.endereco || r.endereco,
-        contato: atual.contato || r.contato,
-      }));
+      setP((atual) => preencherReceita(atual, r));
       toast.success("Dados preenchidos pelo CNPJ");
     } catch (e) {
       toast.error((e as Error).message);
@@ -56,7 +117,7 @@ export function NovoClienteModal({
       toast.error(`Informe o nome do ${tipo}`);
       return;
     }
-    const novo: Pessoa = { ...p, id: uid(), tipo, nome: p.nome.trim() };
+    const novo: Pessoa = { ...p, id: uid(), tipo, nome: p.nome.trim(), endereco: enderecoPessoa(p) };
     update((d) => ({ ...d, pessoas: [...d.pessoas, novo] }));
     toast.success(tipo === "fornecedor" ? "Fornecedor cadastrado" : "Cliente cadastrado");
     onSalvo(novo);
@@ -66,31 +127,7 @@ export function NovoClienteModal({
   return (
     <Modal open={open} onClose={onClose} title={`Cadastrar novo ${tipo}`} wide>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Pessoa">
-          <select className="field" value={p.pf ? "pf" : "pj"} onChange={(e) => set("pf", e.target.value === "pf")}>
-            <option value="pj">Jurídica (CNPJ)</option>
-            <option value="pf">Física (CPF)</option>
-          </select>
-        </Field>
-        <Field label={p.pf ? "CPF" : "CNPJ"}>
-          <div className="flex gap-2">
-            <input className="field" value={p.documento} onChange={(e) => set("documento", e.target.value)} />
-            {!p.pf && (
-              <Button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={buscar}>
-                <SearchIcon size={14} />
-                {busy ? "Buscando..." : "Buscar CNPJ"}
-              </Button>
-            )}
-          </div>
-        </Field>
-        <Field label="Nome / Razão social" className="sm:col-span-2">
-          <input className="field" value={p.nome} onChange={(e) => set("nome", e.target.value)} />
-        </Field>
-        <Field label="Contato"><input className="field" value={p.contato} onChange={(e) => set("contato", e.target.value)} /></Field>
-        <Field label="Telefone / WhatsApp"><input className="field" value={p.telefone} onChange={(e) => set("telefone", e.target.value)} /></Field>
-        <Field label="E-mail" className="sm:col-span-2"><input className="field" type="email" value={p.email} onChange={(e) => set("email", e.target.value)} /></Field>
-        <Field label="Endereço" className="sm:col-span-2"><input className="field" value={p.endereco} onChange={(e) => set("endereco", e.target.value)} /></Field>
-        <Field label="Observações" className="sm:col-span-2"><textarea className="field" rows={3} value={p.observacoes} onChange={(e) => set("observacoes", e.target.value)} /></Field>
+        <CamposPessoa p={p} set={set} busy={busy} buscar={buscar} />
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button className="btn btn-ghost" onClick={onClose}>Cancelar</Button>
           <Button className="btn btn-primary" onClick={salvar}>Salvar {tipo}</Button>

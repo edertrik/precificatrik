@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Pencil, Trash2, Plus, Search as SearchIcon } from "lucide-react";
+import { Pencil, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
-import { buscarCNPJ, uid, update, useDB, type Pessoa } from "@/lib/store";
+import { Badge, Modal, PageHeader, Search, match } from "@/components/kit";
+import { buscarCNPJ, enderecoPessoa, uid, update, useDB, type Pessoa } from "@/lib/store";
+import { CamposPessoa, preencherReceita } from "@/components/cliente-form";
 
 export const Route = createFileRoute("/clientes")({
   head: () => ({
@@ -32,7 +33,7 @@ function Clientes() {
 
   const salvar = () => {
     if (!edit || !edit.nome.trim()) { toast.error("Informe o nome"); return; }
-    const p = { ...edit, id: edit.id || uid() };
+    const p = { ...edit, id: edit.id || uid(), endereco: enderecoPessoa(edit) };
     update((d) => ({ ...d, pessoas: edit.id ? d.pessoas.map((x) => (x.id === p.id ? p : x)) : [...d.pessoas, p] }));
     setEdit(null);
     toast.success("Cadastro salvo");
@@ -43,14 +44,14 @@ function Clientes() {
     setBusy(true);
     try {
       const r = await buscarCNPJ(edit.documento);
-      setEdit({ ...edit, ...r, contato: edit.contato || r.contato });
+      setEdit(preencherReceita(edit, r));
       toast.success("Dados preenchidos pelo CNPJ");
     } catch (e) {
       toast.error((e as Error).message);
     } finally { setBusy(false); }
   };
 
-  const set = (k: keyof Pessoa, v: string | boolean) => edit && setEdit({ ...edit, [k]: v });
+  const set = (k: keyof Pessoa, v: string | boolean) => { if (edit) setEdit({ ...edit, [k]: v }); };
 
   return (
     <div>
@@ -88,28 +89,7 @@ function Clientes() {
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Editar cadastro" : "Novo cadastro"} wide>
         {edit && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Tipo">
-              <select className="field" value={edit.tipo} onChange={(e) => set("tipo", e.target.value)}>
-                <option value="cliente">Cliente</option><option value="fornecedor">Fornecedor</option>
-              </select>
-            </Field>
-            <Field label="Pessoa">
-              <select className="field" value={edit.pf ? "pf" : "pj"} onChange={(e) => set("pf", e.target.value === "pf")}>
-                <option value="pj">Jurídica (CNPJ)</option><option value="pf">Física (CPF)</option>
-              </select>
-            </Field>
-            <Field label={edit.pf ? "CPF" : "CNPJ"} className="sm:col-span-2">
-              <div className="flex gap-2">
-                <input className="field" value={edit.documento} onChange={(e) => set("documento", e.target.value)} />
-                {!edit.pf && <button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={cnpj}><SearchIcon size={14} />{busy ? "Buscando..." : "Buscar CNPJ"}</button>}
-              </div>
-            </Field>
-            <Field label="Nome / Razão social" className="sm:col-span-2"><input className="field" value={edit.nome} onChange={(e) => set("nome", e.target.value)} /></Field>
-            <Field label="Contato"><input className="field" value={edit.contato} onChange={(e) => set("contato", e.target.value)} /></Field>
-            <Field label="Telefone / WhatsApp"><input className="field" value={edit.telefone} onChange={(e) => set("telefone", e.target.value)} /></Field>
-            <Field label="E-mail" className="sm:col-span-2"><input className="field" type="email" value={edit.email} onChange={(e) => set("email", e.target.value)} /></Field>
-            <Field label="Endereço" className="sm:col-span-2"><input className="field" value={edit.endereco} onChange={(e) => set("endereco", e.target.value)} /></Field>
-            <Field label="Observações" className="sm:col-span-2"><textarea className="field" rows={3} value={edit.observacoes} onChange={(e) => set("observacoes", e.target.value)} /></Field>
+            <CamposPessoa p={edit} set={set} busy={busy} buscar={cnpj} tipoSelect />
             <div className="flex justify-end gap-2 sm:col-span-2">
               <button className="btn btn-ghost" onClick={() => setEdit(null)}>Cancelar</button>
               <button className="btn btn-primary" onClick={salvar}>Salvar</button>

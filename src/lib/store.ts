@@ -20,7 +20,22 @@ export type Pessoa = {
   email: string;
   endereco: string;
   observacoes: string;
+  nomeFantasia?: string;
+  logradouro?: string;
+  numero?: string;
+  complemento?: string;
+  bairro?: string;
+  cidade?: string;
+  uf?: string;
+  cep?: string;
 };
+
+/** Monta o endereço completo a partir dos campos separados (mantém o antigo se vazios). */
+export function enderecoPessoa(p: Pessoa): string {
+  const local = [p.cidade, p.uf].filter(Boolean).join("/");
+  const s = [p.logradouro, p.numero, p.complemento, p.bairro, local, p.cep ? `CEP ${p.cep}` : ""].filter(Boolean).join(", ");
+  return s || p.endereco;
+}
 export type Produto = { id: string; nome: string; icone: string } & CadastroExtra;
 export type Material = {
   /** Processos em que o material aparece; vazio = todos. */
@@ -425,8 +440,16 @@ export async function buscarCNPJ(cnpj: string) {
   const j = await r.json();
   return {
     nome: j.razao_social || j.nome_fantasia || "",
+    nomeFantasia: j.nome_fantasia || "",
     telefone: j.ddd_telefone_1 || "",
     email: j.email || "",
+    logradouro: [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(" "),
+    numero: j.numero || "",
+    complemento: j.complemento || "",
+    bairro: j.bairro || "",
+    cidade: j.municipio || "",
+    uf: j.uf || "",
+    cep: j.cep || "",
     endereco: [j.logradouro, j.numero, j.complemento, j.bairro, `${j.municipio}/${j.uf}`, j.cep].filter(Boolean).join(", "),
     contato: j.nome_fantasia || "",
   };

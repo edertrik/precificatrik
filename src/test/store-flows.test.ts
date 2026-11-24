@@ -84,3 +84,16 @@ describe("vários materiais na mesma linha", () => {
     expect(_custo(db, { ...base, materiaisExtras: ["vbb"] })).toBeCloseTo(_custo(db, base) + _custo(db, { ...base, materialId: "vbb" }));
   });
 });
+
+import { preencherReceita } from "@/components/cliente-form";
+describe("CNPJ em campos separados", () => {
+  it("preenche rua, número, bairro, cidade, UF e CEP separados", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({
+      razao_social: "EMPRESA X LTDA", nome_fantasia: "X", ddd_telefone_1: "1133334444", email: "x@x.com",
+      descricao_tipo_de_logradouro: "RUA", logradouro: "B", numero: "10", complemento: "SALA 2", bairro: "Centro", municipio: "São Paulo", uf: "SP", cep: "01000000",
+    }), { status: 200 }));
+    const base: Pessoa = { id: "", tipo: "cliente", pf: false, documento: "", nome: "", contato: "", telefone: "", email: "", endereco: "", observacoes: "" };
+    const p = preencherReceita(base, await buscarCNPJ("12.345.678/0001-90"));
+    expect([p.logradouro, p.numero, p.complemento, p.bairro, p.cidade, p.uf, p.cep, p.email, p.telefone]).toEqual(["RUA B", "10", "SALA 2", "Centro", "São Paulo", "SP", "01000000", "x@x.com", "1133334444"]);
+  });
+});
