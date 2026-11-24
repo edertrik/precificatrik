@@ -48,7 +48,7 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect }: {
           <option value="pf">Física (CPF)</option>
         </select>
       </Field>
-      <Field label={p.pf ? "CPF" : "CNPJ"} className={tipoSelect ? "sm:col-span-2" : undefined}>
+      <Field label={p.pf ? "CPF" : "CNPJ"} {...(tipoSelect ? { className: "sm:col-span-2" } : {})}>
         <div className="flex gap-2">
           <input className="field" value={p.documento} onChange={(e) => set("documento", e.target.value)} />
           {!p.pf && (
