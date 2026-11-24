@@ -210,8 +210,8 @@ function Editor() {
         <table className="w-full min-w-[1100px] text-sm">
           <thead>
             <tr className="text-left text-xs font-semibold text-muted-foreground">
-              <th className="p-1">Item</th><th className="p-1">Quant.</th><th className="p-1">Produto</th><th className="p-1">Processo</th>
-              <th className="p-1">Material</th><th className="p-1">Acabamento</th><th className="p-1">Valor m² / un.</th><th className="p-1">Altura</th><th /><th className="p-1">Largura</th>
+              <th className="p-1">Item</th><th className="p-1">Quant.</th><th className="p-1">Produto</th><th className="p-1">Material</th>
+              <th className="p-1">Processo</th><th className="p-1">Acabamento</th><th className="p-1">Valor m² / un.</th><th className="p-1">Altura</th><th /><th className="p-1">Largura</th>
               <th className="p-1 text-right">Preço Unit.</th><th className="p-1 text-right">Sub Total</th><th className="no-print" />
             </tr>
           </thead>
@@ -221,8 +221,9 @@ function Editor() {
               const catProd = cat(db.produtos.find((p) => p.id === l.produtoId));
               const mesmaCat = (x: { categoria?: string }) => !catProd || !cat(x) || cat(x) === catProd || cat(x).startsWith("tercei") || cat(x).startsWith("terceri");
               const selMats = materiaisLinha(l);
-              const procs = db.processos.filter((p) => (ativo(p) || p.id === l.processoId) && (!l.produtoId || (p.produtos?.length ? p.produtos.includes(l.produtoId) : mesmaCat(p))));
-              const mats = !l.processoId ? [] : db.materiais.filter((m) => (ativo(m) || selMats.includes(m.id)) && (m.processos?.length ? m.processos.includes(l.processoId) : m.produtos.length ? m.produtos.includes(l.produtoId) : mesmaCat(m)));
+              const mats = !l.produtoId ? [] : db.materiais.filter((m) => (ativo(m) || selMats.includes(m.id)) && (m.produtos.length ? m.produtos.includes(l.produtoId) : mesmaCat(m)));
+              const matsSel = db.materiais.filter((m) => selMats.includes(m.id));
+              const procs = !selMats.length ? [] : db.processos.filter((p) => (ativo(p) || p.id === l.processoId) && (matsSel.some((m) => m.processos?.length) ? matsSel.some((m) => m.processos?.includes(p.id)) : mesmaCat(p)));
               const acabs = !selMats.length ? [] : db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && (a.materiais.length ? selMats.some((m) => a.materiais.includes(m)) : mesmaCat(a)));
               return (
                 <tr key={l.id} className="align-top">
@@ -230,9 +231,9 @@ function Editor() {
                   <td className="w-16 p-1"><input className="field" type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
                   <td className="p-1"><select aria-label="Produto" className="field" value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, processoId: "", materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
                     <option value="">—</option>{db.produtos.filter((p) => ativo(p) || p.id === l.produtoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value, materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
-                    <option value="">—</option>{procs.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="p-1"><Acabs label="Material" vazio={l.processoId ? "Nenhum material para este processo" : "Escolha o processo primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /></td>
+                  <td className="p-1"><Acabs label="Material" vazio={l.produtoId ? "Nenhum material para este produto" : "Escolha o produto primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1), processoId: "", acabamentoIds: [] })} /></td>
+                  <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value })}>
+                    <option value="">{selMats.length ? "—" : "Escolha o material"}</option>{procs.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="w-48 p-1"><Acabs label="Acabamento" vazio={selMats.length ? "Nenhum acabamento para o material" : "Escolha o material primeiro"} opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
                   <td className="w-32 p-1">
                     <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}

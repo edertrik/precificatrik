@@ -132,14 +132,14 @@ export function Itens() {
 
   return (
     <div>
-      <PageHeader title="Itens" sub="Produtos, materiais, acabamentos e processos">
+      <PageHeader title="Itens" sub="Produtos, materiais, processos e acabamentos">
         <Button variant="outline" onClick={() => exportar(db)}>Exportar Excel</Button>
         <label className="btn btn-ghost cursor-pointer">Importar Excel<input type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) importar(f); }} /></label>
         <button className="btn btn-ghost" onClick={() => { if (!confirm("Cadastrar as despesas fixas e os valores de materiais da planilha TRIK? Itens com o mesmo nome terão o valor atualizado.")) return; update(importarPlanilhaTrik); toast.success("Planilha TRIK importada: 26 despesas fixas e 54 materiais"); }}>Importar planilha TRIK</button>
         <button className="btn btn-primary" onClick={novo}><Plus size={16} />Novo</button>
       </PageHeader>
       <div className="mb-4 flex flex-wrap gap-2">
-        {(["produtos", "materiais", "acabamentos", "processos"] as Aba[]).map((a) => (
+        {(["produtos", "materiais", "processos", "acabamentos"] as Aba[]).map((a) => (
           <Button key={a} onClick={() => setAba(a)} variant={aba === a ? "default" : "outline"} className="capitalize">{a} ({db[a].length})</Button>
         ))}
         <select aria-label="Mostrar" className="field ml-auto w-auto" value={ver} onChange={(e) => setVer(e.target.value as typeof ver)}><option value="ativos">Ativos</option><option value="inativos">Desativados</option><option value="todos">Todos</option></select>
@@ -158,17 +158,17 @@ export function Itens() {
           </div>
         )}
         {aba === "materiais" && (
-          <table className="tbl"><thead><tr><th>Material</th><th>Categoria</th><th>Ativo</th><th>Qtd.</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
+          <table className="tbl"><thead><tr><th>Material</th><th>Categoria</th><th>Ativo</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
             {db.materiais.filter(vis).map((m) => (
-              <tr key={m.id}><td className="font-semibold">{m.nome}</td><td className="text-xs">{m.categoria}</td><td>{chave(m)}</td><td>{m.quantidade}</td><td>{brl(m.preco)} {un(m.unidade)}</td>
+              <tr key={m.id}><td className="font-semibold">{m.nome}</td><td className="text-xs">{m.categoria}</td><td>{chave(m)}</td><td>{brl(m.preco)} {un(m.unidade)}</td>
                 <td className="text-xs text-muted-foreground">{nomes(m.produtos, db.produtos)}</td>{acts(() => setMat(m), m.id)}</tr>
             ))}
           </tbody></table>
         )}
         {aba === "acabamentos" && (
-          <table className="tbl"><thead><tr><th>Acabamento</th><th>Categoria</th><th>Ativo</th><th>Qtd.</th><th>Preço</th><th>Materiais</th><th /></tr></thead><tbody>
+          <table className="tbl"><thead><tr><th>Acabamento</th><th>Categoria</th><th>Ativo</th><th>Preço</th><th>Materiais</th><th /></tr></thead><tbody>
             {db.acabamentos.filter(vis).map((a) => (
-              <tr key={a.id}><td className="font-semibold">{a.nome}</td><td className="text-xs">{a.categoria}</td><td>{chave(a)}</td><td>{a.quantidade}</td>
+              <tr key={a.id}><td className="font-semibold">{a.nome}</td><td className="text-xs">{a.categoria}</td><td>{chave(a)}</td>
                 <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)} {un(a.modo)}</td>
                 <td className="text-xs text-muted-foreground">{nomes(a.materiais, db.materiais)}</td>{acts(() => setAcab(a), a.id)}</tr>
             ))}
@@ -195,7 +195,6 @@ export function Itens() {
       <Modal open={!!mat} onClose={() => setMat(null)} title="Material">
         {mat && (<div className="grid grid-cols-2 gap-3">
           <Field label="Nome" className="col-span-2"><input className="field" value={mat.nome} onChange={(e) => setMat({ ...mat, nome: e.target.value })} /></Field>
-          <Field label="Quantidade em estoque"><input className="field" type="number" value={mat.quantidade} onChange={(e) => setMat({ ...mat, quantidade: +e.target.value })} /></Field>
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={mat.preco} onChange={(e) => setMat({ ...mat, preco: +e.target.value })} /></Field>
           <Field label="Cobrança" className="col-span-2"><select className="field" value={mat.unidade} onChange={(e) => setMat({ ...mat, unidade: e.target.value as Material["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
           <Extra v={mat} set={setMat} campos={["categoria", "medida", "fornecedor", "dimensoes", "perda"]} />
@@ -208,7 +207,6 @@ export function Itens() {
       <Modal open={!!acab} onClose={() => setAcab(null)} title="Acabamento">
         {acab && (<div className="grid grid-cols-2 gap-3">
           <Field label="Nome" className="col-span-2"><input className="field" value={acab.nome} onChange={(e) => setAcab({ ...acab, nome: e.target.value })} /></Field>
-          <Field label="Quantidade em estoque"><input className="field" type="number" value={acab.quantidade} onChange={(e) => setAcab({ ...acab, quantidade: +e.target.value })} /></Field>
           <Field label={acab.modo === "material" ? "Fator (ex.: 0.1 = 10%)" : "Preço (R$)"}><input className="field" type="number" step="0.01" value={acab.preco} onChange={(e) => setAcab({ ...acab, preco: +e.target.value })} /></Field>
           <Field label="Cobrança" className="col-span-2"><select className="field" value={acab.modo} onChange={(e) => setAcab({ ...acab, modo: e.target.value as Acabamento["modo"] })}>
             <option value="m2">Por m²</option><option value="un">Unitário</option><option value="material">Vinculado ao preço do material</option></select></Field>
