@@ -13,7 +13,7 @@ import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { QuotePrintInterno } from "@/components/quote-print-interno";
 import { linhasReais } from "@/lib/custos-mensais";
-import { ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -238,14 +238,14 @@ function Editor() {
                   <td className="w-48 p-1"><Acabs label="Acabamento" vazio={selMats.length ? "Nenhum acabamento para o material" : "Escolha o material primeiro"} opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
                   <td className="w-32 p-1">
                     <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}
-                      value={l.precoManual ?? precoBase(db, l, pag.forma)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
+                      value={l.precoManual !== undefined ? Math.round(l.precoManual * 100) / 100 : precoBase(db, l, pag.forma)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
                     <p className="mt-0.5 text-[11px] text-muted-foreground">{cobraPorM2(db, l) ? "por m²" : "por unidade"}{l.precoManual !== undefined && !l.congelado && <> · <button type="button" className="underline" onClick={() => setLinha(l.id, { precoManual: undefined })}>sugerido {brl(precoBase(db, { ...l, precoManual: undefined }, pag.forma))}</button></>}</p>
                   </td>
                   <td className="w-20 p-1"><input aria-label="Altura" className="field text-center" type="number" step="0.01" value={l.altura} onChange={(e) => setLinha(l.id, { altura: +e.target.value })} /></td>
                   <td className="pt-3 text-muted-foreground">x</td>
                   <td className="w-20 p-1"><input aria-label="Largura" className="field text-center" type="number" step="0.01" value={l.largura} onChange={(e) => setLinha(l.id, { largura: +e.target.value })} /></td>
                   <td className="p-1 pt-3 text-right">{brl(precoUnit(db, l, pag.forma))}</td>
-                  <td className="p-1 pt-3 text-right font-semibold">{brl(subtotal(db, l, pag.forma))}</td>
+                  <td className="w-32 min-w-32 p-1 text-right font-semibold"><SubtotalInput value={subtotal(db, l, pag.forma)} disabled={!!l.congelado || l.quant <= 0 || (cobraPorM2(db, l) && (l.altura <= 0 || l.largura <= 0))} onChange={(valor) => setLinha(l.id, ajustarSubtotal(db, l, valor))} /></td>
                   <td className="no-print whitespace-nowrap p-1">
                     <LayoutBtn value={l.layout} onChange={(v) => setLinha(l.id, { layout: v })} />
                     <button className="btn btn-danger px-2" aria-label="Excluir linha" onClick={() => setOrc({ ...orc, linhas: orc.linhas.filter((x) => x.id !== l.id) })}><Trash2 size={18} /></button>
@@ -303,6 +303,16 @@ function Editor() {
 }
 
 const nomeDe = (arr: { id: string; nome: string }[], id: string) => arr.find((x) => x.id === id)?.nome ?? "";
+
+function SubtotalInput({ value, disabled, onChange }: { value: number; disabled: boolean; onChange: (valor: number) => void }) {
+  const [digitado, setDigitado] = useState<string | null>(null);
+  return <input aria-label="Subtotal do item" className="field text-right" type="number" min={0} step="0.01" disabled={disabled}
+    value={digitado ?? value} onFocus={() => setDigitado(String(value))} onBlur={() => setDigitado(null)}
+    onChange={(e) => {
+      setDigitado(e.target.value);
+      if (e.target.value !== "" && Number.isFinite(e.target.valueAsNumber) && e.target.valueAsNumber >= 0) onChange(e.target.valueAsNumber);
+    }} />;
+}
 
 function Acabs({ opts, value, onChange, label, vazio }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void; label: string; vazio: string }) {
   const [open, setOpen] = useState(false);

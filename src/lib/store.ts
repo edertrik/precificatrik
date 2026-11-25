@@ -412,7 +412,17 @@ export function precoUnit(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""): num
   return round2(deducoes < 1 ? comMargem / (1 - deducoes) : comMargem);
 }
 
-export const subtotal = (db: DB, l: LinhaOrc, forma?: FormaPagamento | "") => round2(precoUnit(db, l, forma) * (l.quant || 0));
+/** Converte o total da linha em preço manual por m² ou unidade, sem perder precisão. */
+export function ajustarSubtotal(db: DB, l: LinhaOrc, valor: number): LinhaOrc {
+  const fator = l.quant * (cobraPorM2(db, l) ? areaLinha(l) : 1);
+  if (l.congelado || !Number.isFinite(valor) || valor < 0 || !Number.isFinite(fator) || fator <= 0) return l;
+  return { ...l, precoManual: round2(valor) / fator };
+}
+
+export const subtotal = (db: DB, l: LinhaOrc, forma?: FormaPagamento | "") => round2(
+  !l.congelado && l.precoManual !== undefined
+    ? l.precoManual * (cobraPorM2(db, l) ? areaLinha(l) : 1) * (l.quant || 0)
+    : precoUnit(db, l, forma) * (l.quant || 0));
 export const totalItens = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l, o.pagamento?.forma), 0));
 /** Total do orçamento = itens + valor da entrega + criação de arte. */
 export const totalOrc = (db: DB, o: Orcamento) => round2(totalItens(db, o) + (o.entrega?.valor || 0) + (o.criacao || 0));
