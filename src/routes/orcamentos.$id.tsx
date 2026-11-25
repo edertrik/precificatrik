@@ -315,7 +315,7 @@ function Acabs({ opts, value, onChange, label, vazio }: { opts: { id: string; no
         {sel.length === 0 ? <span className="text-muted-foreground">—</span> : sel.length === 1 ? sel[0]?.nome : sel.map((s, i) => <div key={s.id}>{i + 1}- {s.nome}</div>)}
       </button>
       {open && (
-        <div className="absolute z-20 mt-1 max-h-72 w-64 overflow-y-auto rounded-md border bg-popover p-2 shadow-lg">
+        <div className="absolute z-50 mt-1 max-h-72 w-64 overflow-y-auto rounded-md border bg-popover p-2 shadow-lg">
           <input autoFocus aria-label={`Buscar ${label.toLowerCase()}`} className="field mb-1" placeholder="Buscar..." value={q} onChange={(e) => setQ(e.target.value)} />
           {vis.map((o) => (
             <label key={o.id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-muted">
