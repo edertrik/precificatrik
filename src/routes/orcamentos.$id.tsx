@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Field, PageHeader, match } from "@/components/kit";
 import { NovoClienteModal } from "@/components/cliente-form";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { QuotePrintInterno } from "@/components/quote-print-interno";
@@ -310,23 +311,25 @@ function Acabs({ opts, value, onChange, label, vazio }: { opts: { id: string; no
   const vis = opts.filter((o) => norm(o.nome).includes(norm(q)));
   const sel = opts.filter((o) => value.includes(o.id));
   return (
-    <div className="relative">
-      <button type="button" aria-label={label} className="field min-h-[38px] text-left" onClick={() => setOpen(!open)}>
-        {sel.length === 0 ? <span className="text-muted-foreground">—</span> : sel.length === 1 ? sel[0]?.nome : sel.map((s, i) => <div key={s.id}>{i + 1}- {s.nome}</div>)}
-      </button>
-      {open && (
-        <div className="absolute z-50 mt-1 max-h-72 w-64 overflow-y-auto rounded-md border bg-popover p-2 shadow-lg">
-          <input autoFocus aria-label={`Buscar ${label.toLowerCase()}`} className="field mb-1" placeholder="Buscar..." value={q} onChange={(e) => setQ(e.target.value)} />
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+      <Button type="button" variant="outline" aria-label={label} className="field h-auto min-h-[38px] justify-start whitespace-normal text-left font-normal">
+        <span className="min-w-0 break-words">{sel.length === 0 ? <span className="text-muted-foreground">—</span> : sel.length === 1 ? sel[0]?.nome : sel.map((s, i) => <span className="block" key={s.id}>{i + 1}- {s.nome}</span>)}</span>
+      </Button>
+      </PopoverTrigger>
+      <PopoverContent aria-label={`Opções de ${label.toLowerCase()}`} align="start" collisionPadding={12} className="no-print flex max-h-[min(28rem,var(--radix-popover-content-available-height))] w-80 max-w-[calc(100vw-24px)] flex-col gap-2 p-2" onInteractOutside={(e) => e.preventDefault()}>
+          <input aria-label={`Buscar ${label.toLowerCase()}`} className="field shrink-0" placeholder="Buscar..." value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="min-h-0 overflow-y-auto overscroll-contain">
           {vis.map((o) => (
-            <label key={o.id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-muted">
-              <input type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} />{o.nome}
+            <label key={o.id} className="flex items-start gap-2 rounded px-2 py-2 text-sm hover:bg-muted">
+              <input className="mt-1 shrink-0" type="checkbox" checked={value.includes(o.id)} onChange={(e) => onChange(e.target.checked ? [...value, o.id] : value.filter((x) => x !== o.id))} /><span className="min-w-0 break-words">{o.nome}</span>
             </label>
           ))}
           {!vis.length && <p className="text-xs text-muted-foreground">{opts.length ? "Nada encontrado" : vazio}</p>}
-          <button className="btn btn-ghost mt-1 w-full py-1 text-xs" onClick={() => setOpen(false)}>OK</button>
-        </div>
-      )}
-    </div>
+          </div>
+          <Button type="button" variant="secondary" size="sm" className="w-full shrink-0" onClick={() => setOpen(false)}>OK</Button>
+      </PopoverContent>
+    </Popover>
   );
 }
 
