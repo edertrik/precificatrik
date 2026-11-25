@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Plus, Trash2, ListRestart, Pencil, ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { Plus, Trash2, ListRestart, Pencil, ArrowDownLeft, ArrowUpRight, Repeat, Receipt, CalendarDays, CheckCircle2, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,7 +36,10 @@ function Financeiro() {
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "";
   const contas = db.contas.filter((c) => match(q, c.descricao, nome(c.fornecedorId)));
   const faturas = faturasDoMes(contas, mes);
-  const receitas = receitasDoMes(db.orcamentos, mes).filter((o) => match(q, o.numero, nome(o.clienteId)));
+  const receitasMes = receitasDoMes(db.orcamentos, mes);
+  const receitas = q.trim()
+    ? db.orcamentos.filter((o) => o.status === "aprovado" && match(q, o.numero, nome(o.clienteId))).sort((a, b) => (b.dataPagamento ?? b.data).localeCompare(a.dataPagamento ?? a.data))
+    : receitasMes;
   const total = faturas.reduce((s, f) => s + f.parcela.valor, 0);
   const quitado = faturas.filter((f) => f.parcela.paga).reduce((s, f) => s + f.parcela.valor, 0);
   const abrirNova = (centro: CentroDespesa) => { setEditarId(null); setForm(novoForm(centro)); setNova(true); };
@@ -72,7 +75,7 @@ function Financeiro() {
       <Search value={q} onChange={setQ} />
     </PageHeader>
     <Tabs defaultValue="despesas">
-      <TabsList className="mb-6"><TabsTrigger value="despesas"><ArrowUpRight size={16} className="mr-2" />Despesas</TabsTrigger><TabsTrigger value="receitas"><ArrowDownLeft size={16} className="mr-2" />Receitas</TabsTrigger></TabsList>
+      <TabsList className="mb-6"><TabsTrigger value="despesas"><ArrowUpRight size={16} className="mr-2" />Despesas</TabsTrigger><TabsTrigger value="receitas"><ArrowDownLeft size={16} className="mr-2" />Receitas</TabsTrigger><TabsTrigger value="calendario"><CalendarDays size={16} className="mr-2" />Calendário</TabsTrigger></TabsList>
       <TabsContent value="despesas">
         <section className="mb-6 grid grid-cols-1 gap-4 border-b pb-6 sm:grid-cols-3" aria-label="Resumo das despesas">
           <div><p className="text-sm text-muted-foreground">Despesas do mês</p><p className="text-2xl font-semibold">{brl(total)}</p></div>
@@ -83,38 +86,41 @@ function Financeiro() {
           if (!confirm("Aplicar as 26 despesas do modelo (R$ 21.734,44/mês)? Outras despesas, parcelas, vencimentos e meses salvos serão preservados.")) return;
           update(aplicarModeloDespesasFixas); toast.success("Modelo de despesas fixas aplicado");
         }}><ListRestart size={16} />Aplicar modelo de despesas fixas</Button></div>
-        <div className="grid gap-8 xl:grid-cols-2">
-          {(["fixa", "variavel"] as const).map((centro) => <section key={centro} className="min-w-0" aria-label={centro === "fixa" ? "Despesas fixas" : "Despesas variáveis"}>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">{centro === "fixa" ? "Despesas fixas" : "Despesas variáveis"}</h2><Button variant="outline" onClick={() => abrirNova(centro)}><Plus size={16} />{centro === "fixa" ? "Nova fixa" : "Nova variável"}</Button></div>
-            {faturas.filter((f) => (f.conta.centro ?? "variavel") === centro).map((f) => <article key={`${f.conta.id}-${f.parcela.vencimento}-${f.indice}`} className="mb-3 rounded-lg border p-4">
-              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words font-semibold">{f.conta.descricao}</h3><p className="text-xs text-muted-foreground">{nome(f.conta.fornecedorId)}</p></div><div className="flex shrink-0 gap-1">
-                {centro === "fixa" && <Button variant="ghost" size="icon" aria-label={`Editar ${f.conta.descricao}`} title="Editar valor e vencimento" onClick={() => editar(f.conta)}><Pencil size={14} /></Button>}
-                <Button variant="ghost" size="icon" aria-label={`Excluir ${f.conta.descricao}`} title="Excluir despesa" onClick={() => confirm("Excluir esta despesa e seu histórico de pagamentos?") && update((d) => ({ ...d, contas: d.contas.filter((c) => c.id !== f.conta.id) }))}><Trash2 size={14} /></Button>
-              </div></div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><div><p className="text-lg font-semibold">{brl(f.parcela.valor)}</p><p className="text-xs text-muted-foreground">Vence em {dataBR(f.parcela.vencimento)}</p>{f.parcela.paga && <p className="text-xs text-success">{f.parcela.dataPagamento ? `Pago em ${dataBR(f.parcela.dataPagamento)}` : "Pago · data não informada"}</p>}</div>
-                <div className="flex items-center gap-2"><Badge tone={f.parcela.paga ? "success" : f.parcela.vencimento < hoje ? "danger" : "muted"}>{f.parcela.paga ? "Paga" : f.parcela.vencimento < hoje ? "Vencida" : "Aberta"}</Badge>
-                  <Button variant={f.parcela.paga ? "ghost" : "outline"} onClick={() => {
-                    if (f.parcela.paga) { if (confirm("Desfazer este pagamento?")) update((d) => desfazerPagamento(d, f)); }
-                    else { setDataPagamento(hoje); setPagamento({ fatura: f }); }
-                  }}>{f.parcela.paga ? "Desfazer" : "Pagar"}</Button></div>
-              </div>
-            </article>)}
-            {centro === "fixa" && contas.filter((c) => c.centro === "fixa" && !c.recorrencia && !c.parcelas.length).map((c) => <article key={c.id} className="mb-3 flex items-center justify-between gap-3 rounded-lg border p-4"><div className="min-w-0"><h3 className="break-words font-semibold">{c.descricao}</h3><p className="text-sm">{brl(c.valorMensal ?? 0)}/mês</p><p className="text-xs text-muted-foreground">Vencimento não definido</p></div><Button variant="outline" onClick={() => editar(c)}>Definir vencimento</Button></article>)}
-            {!faturas.some((f) => (f.conta.centro ?? "variavel") === centro) && <p className="text-sm text-muted-foreground">Nenhuma fatura neste mês.</p>}
-          </section>)}
-        </div>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Contas por vencimento</h2><div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="flex items-center gap-1"><Repeat size={14} className="text-primary" />Fixa</span><span className="flex items-center gap-1"><Receipt size={14} className="text-warning" />Variável</span><Button onClick={() => abrirNova("fixa")}><Plus size={16} />Nova despesa</Button></div></div>
+        <div className="overflow-x-auto"><table className="tbl"><thead><tr><th /><th>Vencimento</th><th>Despesa</th><th>Valor</th><th>Situação</th><th /></tr></thead><tbody>
+          {faturas.map((f) => { const fixa = f.conta.centro === "fixa"; return <tr key={`${f.conta.id}-${f.parcela.vencimento}-${f.indice}`}>
+            <td className="w-8">{fixa ? <Repeat size={16} className="text-primary" aria-label="Conta fixa" /> : <Receipt size={16} className="text-warning" aria-label="Conta variável" />}</td>
+            <td className="whitespace-nowrap">{dataBR(f.parcela.vencimento)}</td>
+            <td><div className="font-medium">{f.conta.descricao}</div><div className="text-xs text-muted-foreground">{nome(f.conta.fornecedorId)}{f.parcela.paga && f.parcela.dataPagamento ? ` · Pago em ${dataBR(f.parcela.dataPagamento)}` : ""}</div></td>
+            <td className="whitespace-nowrap font-semibold">{brl(f.parcela.valor)}</td>
+            <td><Badge tone={f.parcela.paga ? "success" : f.parcela.vencimento < hoje ? "danger" : "muted"}>{f.parcela.paga ? "Paga" : f.parcela.vencimento < hoje ? "Vencida" : "Aberta"}</Badge></td>
+            <td><div className="flex justify-end gap-1">
+              <Button size="sm" variant={f.parcela.paga ? "ghost" : "outline"} onClick={() => {
+                if (f.parcela.paga) { if (confirm("Desfazer este pagamento?")) update((d) => desfazerPagamento(d, f)); }
+                else { setDataPagamento(hoje); setPagamento({ fatura: f }); }
+              }}>{f.parcela.paga ? "Desfazer" : "Pagar"}</Button>
+              {fixa && <Button variant="ghost" size="icon" aria-label={`Editar ${f.conta.descricao}`} title="Editar valor e vencimento" onClick={() => editar(f.conta)}><Pencil size={14} /></Button>}
+              <Button variant="ghost" size="icon" aria-label={`Excluir ${f.conta.descricao}`} title="Excluir despesa" onClick={() => confirm("Excluir esta despesa e seu histórico de pagamentos?") && update((d) => ({ ...d, contas: d.contas.filter((c) => c.id !== f.conta.id) }))}><Trash2 size={14} /></Button>
+            </div></td></tr>; })}
+          {!faturas.length && <tr><td colSpan={6} className="text-muted-foreground">Nenhuma conta neste mês.</td></tr>}
+        </tbody></table></div>
+        {contas.some((c) => c.centro === "fixa" && !c.recorrencia && !c.parcelas.length) && <section className="mt-6"><h3 className="mb-2 font-semibold">Fixas sem vencimento definido</h3>
+          {contas.filter((c) => c.centro === "fixa" && !c.recorrencia && !c.parcelas.length).map((c) => <div key={c.id} className="flex items-center justify-between gap-3 border-b py-2"><div className="flex min-w-0 items-center gap-2"><Repeat size={16} className="text-primary" /><span className="break-words">{c.descricao}</span><span className="text-sm text-muted-foreground">{brl(c.valorMensal ?? 0)}/mês</span></div><Button size="sm" variant="outline" onClick={() => editar(c)}>Definir vencimento</Button></div>)}
+        </section>}
       </TabsContent>
       <TabsContent value="receitas">
         <div className="mb-6 grid gap-4 border-b pb-6 sm:grid-cols-2"><div><p className="text-sm text-muted-foreground">Recebido no mês</p><p className="text-2xl font-semibold text-success">{brl(receitas.filter((o) => o.pago).reduce((s, o) => s + totalOrc(db, o), 0))}</p></div><div><p className="text-sm text-muted-foreground">Pedidos do mês em aberto</p><p className="text-2xl font-semibold">{brl(receitas.filter((o) => !o.pago).reduce((s, o) => s + totalOrc(db, o), 0))}</p></div></div>
-        <h2 className="mb-4 text-lg font-semibold">Pedidos e recebimentos</h2>
+        <h2 className="mb-4 text-lg font-semibold">{q.trim() ? `Todos os pedidos encontrados para “${q}”` : "Pedidos e recebimentos"}</h2>
         <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Pedido / cliente</th><th>Data</th><th>Valor</th><th>Situação</th><th /></tr></thead><tbody>
-          {receitas.map((o) => <tr key={o.id}><td>#{o.numero} · {nome(o.clienteId)}</td><td>{dataBR(o.pago ? o.dataPagamento : o.data)}</td><td>{brl(totalOrc(db, o))}</td><td><Badge tone={o.pago ? "success" : "warning"}>{o.pago ? "Recebido" : "Em aberto"}</Badge></td><td>{!o.pago && <Button variant="outline" onClick={() => { setDataPagamento(hoje); setPagamento({ pedidoId: o.id }); }}>Receber</Button>}</td></tr>)}
-          {!receitas.length && <tr><td colSpan={5} className="text-muted-foreground">Nenhuma receita neste mês.</td></tr>}
+          {receitas.map((o) => <tr key={o.id}><td>#{o.numero} · {nome(o.clienteId)}</td><td>{dataBR(o.pago ? o.dataPagamento : o.data)}{o.pago && <div className="text-xs text-muted-foreground">Baixa registrada</div>}</td><td>{brl(totalOrc(db, o))}</td><td><Badge tone={o.pago ? "success" : "warning"}>{o.pago ? "Recebido" : "Em aberto"}</Badge></td><td>{!o.pago && <Button variant="outline" onClick={() => { setDataPagamento(hoje); setPagamento({ pedidoId: o.id }); }}>Receber</Button>}</td></tr>)}
+          {!receitas.length && <tr><td colSpan={5} className="text-muted-foreground">{q.trim() ? "Nenhum pedido encontrado." : "Nenhuma receita neste mês."}</td></tr>}
         </tbody></table></div>
       </TabsContent>
+      <TabsContent value="calendario"><Calendario mes={mes} hoje={hoje} faturas={faturas} receitas={receitasMes.filter((o) => match(q, o.numero, nome(o.clienteId)))} total={(o) => totalOrc(db, o)} nome={nome} /></TabsContent>
     </Tabs>
-    <Modal open={nova && !novoFornecedor} onClose={() => setNova(false)} title={editarId ? "Editar despesa fixa" : form.centro === "fixa" ? "Nova despesa fixa" : "Nova despesa variável"}>
+    <Modal open={nova && !novoFornecedor} onClose={() => setNova(false)} title={editarId ? "Editar despesa fixa" : "Nova despesa"}>
       <div className="grid grid-cols-2 gap-3">
+        {!editarId && <Field label="Tipo de conta" className="col-span-2"><div className="grid grid-cols-2 gap-2">{(["fixa", "variavel"] as const).map((c) => <Button key={c} type="button" variant={form.centro === c ? "default" : "outline"} onClick={() => setForm({ ...form, centro: c })}>{c === "fixa" ? <><Repeat size={16} />Fixa (todo mês)</> : <><Receipt size={16} />Variável</>}</Button>)}</div></Field>}
         <Field label="Descrição" className="col-span-2"><input className="field" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} /></Field>
         <div className="col-span-2 flex items-end gap-2"><Field label="Fornecedor" className="min-w-0 flex-1"><select className="field" value={form.fornecedorId} onChange={(e) => setForm({ ...form, fornecedorId: e.target.value })}><option value="">—</option>{db.pessoas.filter((p) => p.tipo === "fornecedor").map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field><Button variant="outline" size="icon" aria-label="Cadastrar novo fornecedor" title="Cadastrar novo fornecedor" onClick={() => setNovoFornecedor(true)}><Plus size={16} /></Button></div>
         <Field label={form.centro === "fixa" ? "Valor mensal (R$)" : "Valor total (R$)"}><input className="field" type="number" min={0} step="0.01" value={form.total} onChange={(e) => setForm({ ...form, total: +e.target.value })} /></Field>
@@ -130,5 +136,40 @@ function Financeiro() {
       <div className="mt-4 flex justify-end"><Button onClick={confirmarPagamento}>Salvar</Button></div>
     </Modal>
     <details id="custos-reais" className="mt-10 border-t pt-6"><summary className="cursor-pointer font-semibold">Análise de custos e margem do mês</summary><div className="mt-6"><CustosMensais mesSelecionado={mes} /></div></details>
+  </div>;
+}
+
+type Evento = { id: string; tipo: "pagar" | "receber"; titulo: string; valor: number; feito: boolean; atrasado: boolean };
+function Calendario({ mes, hoje, faturas, receitas, total, nome }: { mes: string; hoje: string; faturas: Fatura[]; receitas: ReturnType<typeof receitasDoMes>; total: (o: ReturnType<typeof receitasDoMes>[number]) => number; nome: (id: string) => string }) {
+  const [ano, m] = mes.split("-").map(Number);
+  const dias = new Date(Date.UTC(ano ?? 0, m ?? 0, 0)).getUTCDate();
+  const inicio = new Date(Date.UTC(ano ?? 0, (m ?? 1) - 1, 1)).getUTCDay();
+  const porDia = new Map<string, Evento[]>();
+  const add = (data: string, e: Evento) => porDia.set(data, [...(porDia.get(data) ?? []), e]);
+  faturas.forEach((f, i) => add(f.parcela.vencimento, { id: `f${i}`, tipo: "pagar", titulo: f.conta.descricao, valor: f.parcela.valor, feito: f.parcela.paga, atrasado: !f.parcela.paga && f.parcela.vencimento < hoje }));
+  receitas.forEach((o) => { const d = (o.pago ? o.dataPagamento : o.data) ?? o.data; add(d.slice(0, 10), { id: o.id, tipo: "receber", titulo: `#${o.numero} ${nome(o.clienteId)}`, valor: total(o), feito: !!o.pago, atrasado: false }); });
+  const celulas = [...Array(inicio).fill(null), ...Array.from({ length: dias }, (_, i) => i + 1)];
+  return <div>
+    <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
+      <span className="flex items-center gap-1"><ArrowUpRight size={14} className="text-destructive" />A pagar</span>
+      <span className="flex items-center gap-1"><ArrowDownLeft size={14} className="text-success" />A receber</span>
+      <span className="flex items-center gap-1"><CheckCircle2 size={14} />Pago / recebido</span>
+      <span className="flex items-center gap-1"><Clock size={14} />Pendente</span>
+    </div>
+    <div className="grid grid-cols-7 gap-1 text-xs">
+      {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d) => <div key={d} className="p-1 text-center font-semibold text-muted-foreground">{d}</div>)}
+      {celulas.map((dia, i) => {
+        if (dia === null) return <div key={`v${i}`} />;
+        const data = `${mes}-${String(dia).padStart(2, "0")}`;
+        const evs = porDia.get(data) ?? [];
+        return <div key={data} className={`min-h-24 min-w-0 rounded-md border p-1 ${data === hoje ? "border-primary" : ""}`}>
+          <div className="mb-1 font-semibold">{dia}</div>
+          {evs.map((e) => <div key={e.id} title={`${e.titulo} · ${brl(e.valor)}`} className={`mb-1 flex items-center gap-1 truncate rounded px-1 py-0.5 ${e.feito ? "bg-muted text-muted-foreground line-through" : e.tipo === "receber" ? "bg-success/15 text-success" : e.atrasado ? "bg-destructive/15 text-destructive" : "bg-warning/15 text-foreground"}`}>
+            {e.feito ? <CheckCircle2 size={12} className="shrink-0" /> : e.tipo === "receber" ? <ArrowDownLeft size={12} className="shrink-0" /> : <ArrowUpRight size={12} className="shrink-0" />}
+            <span className="truncate">{e.titulo}</span><span className="ml-auto shrink-0 font-semibold">{brl(e.valor)}</span>
+          </div>)}
+        </div>;
+      })}
+    </div>
   </div>;
 }
