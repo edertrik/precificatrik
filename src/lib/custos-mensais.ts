@@ -1,7 +1,22 @@
-import { custoLinha, precoUnit, round2, type CustoMensal, type DB, type Orcamento } from "./store";
+import { faturasDoMes, receitasDoMes } from "./financeiro";
+import { despesaDeImposto } from "./diagnostico-markup";
+import { custoLinha, precoUnit, round2, totalOrc, type CentroDespesa, type CustoMensal, type DB, type ItemCustoMensal, type Orcamento } from "./store";
 
 export function novoCustoMensal(db: DB, mes: string): CustoMensal {
   return { mes, faturamento: 0, impostos: 0, itens: db.contas.map((c) => ({ id: c.id, descricao: c.descricao, centro: c.centro ?? "variavel", valor: c.centro === "fixa" ? c.valorMensal ?? 0 : 0 })) };
+}
+
+/** Números do mês calculados a partir do que já está lançado: pedidos aprovados, contas do Financeiro e impostos das Configurações. Nada é digitado à mão. */
+export function custosDoMes(db: DB, mes: string): CustoMensal {
+  const faturamento = round2(receitasDoMes(db.orcamentos, mes).reduce((s, o) => s + totalOrc(db, o), 0));
+  const pctImp = db.impostos.reduce((s, i) => s + Math.max(0, i.percentual), 0) / 100;
+  const fixos: ItemCustoMensal[] = faturasDoMes(db.contas, mes)
+    .filter((f) => f.conta.centro === "fixa" && !despesaDeImposto(f.conta.descricao))
+    .map((f) => ({ id: `${f.conta.id}-${f.parcela.vencimento}`, descricao: f.conta.descricao, centro: "fixa" as CentroDespesa, valor: Math.max(0, f.parcela.valor) }));
+  const variaveis: ItemCustoMensal[] = (db.empresa.despesasVariaveis ?? [])
+    .filter((d) => Math.max(0, d.percentual) > 0)
+    .map((d) => ({ id: `var-${d.nome}`, descricao: `${d.nome} (${d.percentual.toLocaleString("pt-BR")}%)`, centro: "variavel" as CentroDespesa, valor: round2(faturamento * Math.max(0, d.percentual) / 100) }));
+  return { mes, faturamento, impostos: round2(faturamento * pctImp), itens: [...fixos, ...variaveis] };
 }
 
 export function resultadoMensal(custo: CustoMensal) {
@@ -56,13 +71,15 @@ export function margemReal(custo: CustoMensal, preco: number, custoDireto: numbe
   return round2(restante / preco * 100);
 }
 
-/** Preço real e margem real de cada linha do orçamento, pelo lançamento do mês da data do orçamento. Uso interno. */
+/** Preço real e margem real de cada linha do orçamento, pelo mês da data do orçamento. Uso interno. */
 export function linhasReais(db: DB, orc: Orcamento) {
-  const custo = db.custosMensais?.find((c) => c.mes === orc.data.slice(0, 7));
+  const mes = orc.data.slice(0, 7);
+  const custo = custosDoMes(db, mes);
+  const overrides = db.custosMensais?.find((c) => c.mes === mes)?.precosReais;
   return orc.linhas.map((l) => {
     const fixo = precoUnit(db, l, orc.pagamento?.forma);
-    const preco = custo?.precosReais?.[l.id] ?? fixo;
-    return { id: l.id, fixo, preco, total: round2(preco * l.quant), margem: custo ? margemReal(custo, preco, custoLinha(db, l)) : null };
+    const preco = overrides?.[l.id] ?? fixo;
+    return { id: l.id, fixo, preco, total: round2(preco * l.quant), margem: margemReal(custo, preco, custoLinha(db, l)) };
   });
 }
 

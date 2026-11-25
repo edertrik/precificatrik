@@ -69,3 +69,36 @@ describe("saúde financeira", () => {
     expect(s.fixos).toBe(2000);
   });
 });
+
+import { custosDoMes } from "@/lib/custos-mensais";
+import { round2, totalOrc, type ContaPagar } from "@/lib/store";
+describe("custos do mês calculados a partir do que já está lançado", () => {
+  const base = (): DB => {
+    const d = saved();
+    const noMes = { ...d.orcamentos[0]!, data: "2026-11-10", status: "aprovado" as const, pago: false };
+    const fora = { ...d.orcamentos[1]!, data: "2026-12-10", status: "aprovado" as const, pago: false };
+    const contas: ContaPagar[] = [
+      { id: "f1", descricao: "Aluguel", fornecedorId: "", parcelas: [], centro: "fixa", valorMensal: 2000, recorrencia: { inicio: "2026-11-05", dia: 5 } },
+      { id: "f2", descricao: "Simples Nacional", fornecedorId: "", parcelas: [], centro: "fixa", valorMensal: 600, recorrencia: { inicio: "2026-11-05", dia: 5 } },
+      { id: "v1", descricao: "Bobina de vinil", fornecedorId: "", parcelas: [{ vencimento: "2026-11-20", valor: 450, paga: false }], centro: "variavel" },
+    ];
+    return { ...d, orcamentos: [noMes, fora], contas,
+      impostos: [{ id: "i1", nome: "Simples Nacional", percentual: 10 }],
+      empresa: { ...d.empresa, despesasVariaveis: [{ nome: "Comissão", percentual: 2 }] } };
+  };
+  it("faturamento vem só dos pedidos aprovados do mês", () => {
+    const db = base();
+    expect(custosDoMes(db, "2026-11").faturamento).toBe(totalOrc(db, db.orcamentos[0]!));
+    expect(custosDoMes(db, "2026-10").faturamento).toBe(0);
+  });
+  it("imposto lançado como despesa fixa não é cobrado duas vezes", () => {
+    const db = base();
+    const c = custosDoMes(db, "2026-11");
+    expect(resultadoMensal(c).fixos).toBe(2000);
+    expect(c.impostos).toBe(round2(totalOrc(db, db.orcamentos[0]!) * 0.1));
+  });
+  it("variáveis saem do faturamento do mês", () => {
+    const db = base();
+    expect(resultadoMensal(custosDoMes(db, "2026-11")).variaveis).toBe(round2(totalOrc(db, db.orcamentos[0]!) * 0.02));
+  });
+});

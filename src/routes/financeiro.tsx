@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
-import { CustosMensais } from "@/components/custos-mensais";
 import { NovoClienteModal } from "@/components/cliente-form";
+import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
 import { dataValida, desfazerPagamento, faturasDoMes, mesValido, pagarFatura, receitasDoMes, receberPedido, type Fatura } from "@/lib/financeiro";
 import { brl, dataBR, gerarParcelas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
@@ -82,7 +82,10 @@ function Financeiro() {
           <div><p className="text-sm text-muted-foreground">Pagas</p><p className="text-2xl font-semibold text-success">{brl(quitado)}</p></div>
           <div><p className="text-sm text-muted-foreground">Em aberto</p><p className="text-2xl font-semibold text-destructive">{brl(total - quitado)}</p></div>
         </section>
-        <div className="mb-6 flex flex-wrap justify-end gap-2"><Button variant="outline" onClick={() => {
+        <div className="mb-6 flex flex-wrap justify-end gap-2"><Button variant="outline" title="Comissão, embalagem, inadimplência… Materiais ficam de fora: já são cobrados em cada item." onClick={() => {
+          if (!confirm(`Importar ${DESPESAS_VARIAVEIS_TRIK.length} despesas variáveis da planilha? Elas entram no preço dos itens (orçamentos aprovados não mudam).`)) return;
+          update((d) => importarVariaveisTrik(d, mes)); toast.success("Despesas variáveis importadas");
+        }}><Receipt size={16} />Importar despesas variáveis da planilha</Button><Button variant="outline" onClick={() => {
           if (!confirm("Aplicar as 26 despesas do modelo (R$ 21.734,44/mês)? Outras despesas, parcelas, vencimentos e meses salvos serão preservados.")) return;
           update(aplicarModeloDespesasFixas); toast.success("Modelo de despesas fixas aplicado");
         }}><ListRestart size={16} />Aplicar modelo de despesas fixas</Button></div>
@@ -135,7 +138,6 @@ function Financeiro() {
       <Field label={pagamento?.pedidoId ? "Data do recebimento" : "Data do pagamento"}><input className="field" type="date" value={dataPagamento} onChange={(e) => setDataPagamento(e.target.value)} /></Field>
       <div className="mt-4 flex justify-end"><Button onClick={confirmarPagamento}>Salvar</Button></div>
     </Modal>
-    <details id="custos-reais" className="mt-10 border-t pt-6"><summary className="cursor-pointer font-semibold">Análise de custos e margem do mês</summary><div className="mt-6"><CustosMensais mesSelecionado={mes} /></div></details>
   </div>;
 }
 
