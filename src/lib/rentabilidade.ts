@@ -1,4 +1,4 @@
-import { custoLinha, percentualCustoFixo, percentualVariaveis, round2, taxaCredito, totalItens, totalOrc, type DB, type Orcamento } from "./store";
+import { custoLinha, percentualCustoFixo, percentualVariaveis, round2, taxaCredito, totalItens, totalOrc, type DB, type Orcamento, percentualImposto } from "./store";
 
 /** Lucro estimado de um orçamento: total menos custos diretos, impostos, rateio fixo, taxa de pagamento e comissão. */
 export function rentabilidadeOrc(db: DB, o: Orcamento) {
@@ -7,7 +7,7 @@ export function rentabilidadeOrc(db: DB, o: Orcamento) {
   const custoDireto = round2(o.linhas.reduce((s, l) => s + custoLinha(db, l) * (l.quant || 0), 0));
   const entrega = o.entrega?.valor || 0;
   const criacao = o.criacao || 0;
-  const pctImp = db.impostos.reduce((s, i) => s + i.percentual, 0) / 100;
+  const pctImp = percentualImposto(db);
   const impostos = round2(itens * pctImp);
   const custoFixo = round2(itens * percentualCustoFixo(db));
   const forma = o.pagamento?.forma;

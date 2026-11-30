@@ -1,4 +1,4 @@
-import { round2, type DB } from "./store";
+import { round2, type DB, percentualImposto } from "./store";
 
 export type StatusMarkup = "Saudável" | "Apertado" | "Inviável" | "Impossível";
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -12,7 +12,7 @@ export function diagnosticoMarkup(db: DB) {
   const fat = e.faturamentoPrevistoMensal || 0;
   const fixo = Math.max(0, e.custoFixoMensal || 0);
   const pFixo = fat > 0 ? fixo / fat : 0;
-  const pImp = db.impostos.reduce((s, i) => s + Math.max(0, i.percentual), 0) / 100;
+  const pImp = percentualImposto(db);
   const pVar = (e.despesasVariaveis ?? []).reduce((s, d) => s + Math.max(0, d.percentual), 0) / 100;
   const m = Math.max(0, e.margem || 0);
   const pMargem = e.margemSobreVenda ? m / 100 : m / (100 + m);

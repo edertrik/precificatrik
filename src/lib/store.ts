@@ -323,6 +323,8 @@ export function aplicarCustosSimplificados(db: DB): DB {
     materiais: db.materiais.map((m) => ({ ...m, perda: 3 })),
   };
 }
+/** Imposto sobre a venda: somente o campo "Simples Nacional (%)" das Configurações. */
+export const percentualImposto = (db: DB) => Math.max(0, db.impostos.find((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional")?.percentual ?? 0) / 100;
 export const taxaCredito = (db: DB, forma?: FormaPagamento | "") => forma === "Cartão de crédito" ? Math.max(0, db.empresa.taxasPagamento?.[forma] ?? 0) : 0;
 export const despesasFixasMensais = (db: DB) => round2(db.contas.reduce((s, c) =>
   s + (c.centro === "fixa" && !c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
@@ -346,7 +348,7 @@ function sincronizarCustos(db: DB): DB {
 export function percentualCustoFixo(db: DB): number {
   const previsto = db.empresa.faturamentoPrevistoMensal || 0;
   const custo = Math.max(0, db.empresa.custoFixoMensal || 0);
-  const impostos = db.impostos.reduce((s, i) => s + i.percentual, 0) / 100 + percentualVariaveis(db);
+  const impostos = percentualImposto(db) + percentualVariaveis(db);
   return previsto > 0 && custo / previsto + impostos < 1 ? custo / previsto : 0;
 }
 
@@ -404,7 +406,7 @@ export function precoUnit(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""): num
   if (l.congelado) return l.congelado.preco;
   if (l.precoManual !== undefined) return round2(l.precoManual * (cobraPorM2(db, l) ? areaLinha(l) : 1));
   const custo = custoLinha(db, l);
-  const imp = db.impostos.reduce((s, i) => s + i.percentual, 0);
+  const imp = percentualImposto(db) * 100;
   const deducoes = imp / 100 + percentualCustoFixo(db) + percentualVariaveis(db) + taxaCredito(db, forma) / 100;
   if (db.empresa.margemSobreVenda) {
     const total = deducoes + db.empresa.margem / 100;

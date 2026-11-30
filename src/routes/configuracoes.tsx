@@ -26,7 +26,6 @@ function Config() {
   const e = db.empresa;
   const custoPercentual = percentualCustoFixo(db);
   const simples = db.impostos.find((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional");
-  const outrosImpostos = db.impostos.filter((i) => i.id !== simples?.id);
   const setE = (k: keyof Empresa, v: string | number) => update((d) => ({ ...d, empresa: { ...d.empresa, [k]: v } }));
   return (
     <div>
@@ -110,10 +109,6 @@ function Config() {
             {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">Informe um faturamento previsto maior que o custo fixo, com espaço para os impostos; o rateio ainda não está aplicado aos preços.</p>}
             <div className="col-span-2"><DiagnosticoMarkup /></div>
           </div>
-          {outrosImpostos.length > 0 && <Lista titulo="Outros impostos" campo="percentual" rotulo="%" itens={outrosImpostos.map((i) => ({ id: i.id, nome: i.nome, valor: i.percentual }))}
-            onAdd={() => update((d) => ({ ...d, impostos: [...d.impostos, { id: uid(), nome: "Novo imposto", percentual: 0 }] }))}
-            onChange={(id, nome, valor) => update((d) => ({ ...d, impostos: d.impostos.map((i) => (i.id === id ? { ...i, nome, percentual: valor } : i)) }))}
-            onDel={(id) => update((d) => ({ ...d, impostos: d.impostos.filter((i) => i.id !== id) }))} />}
           <Lista titulo="Funcionários" campo="custoHora" rotulo="R$/hora" itens={db.funcionarios.map((i) => ({ id: i.id, nome: i.nome, valor: i.custoHora }))}
             onAdd={() => update((d) => ({ ...d, funcionarios: [...d.funcionarios, { id: uid(), nome: "Novo funcionário", custoHora: 0 }] }))}
             onChange={(id, nome, valor) => update((d) => ({ ...d, funcionarios: d.funcionarios.map((i) => (i.id === id ? { ...i, nome, custoHora: valor } : i)) }))}

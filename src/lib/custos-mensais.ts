@@ -1,6 +1,6 @@
 import { faturasDoMes, receitasDoMes } from "./financeiro";
 import { despesaDeImposto } from "./diagnostico-markup";
-import { custoLinha, precoUnit, round2, totalOrc, type CentroDespesa, type CustoMensal, type DB, type ItemCustoMensal, type Orcamento } from "./store";
+import { custoLinha, precoUnit, round2, totalOrc, type CentroDespesa, type CustoMensal, type DB, type ItemCustoMensal, type Orcamento, percentualImposto } from "./store";
 
 export function novoCustoMensal(db: DB, mes: string): CustoMensal {
   return { mes, faturamento: 0, impostos: 0, itens: db.contas.map((c) => ({ id: c.id, descricao: c.descricao, centro: c.centro ?? "variavel", valor: c.centro === "fixa" ? c.valorMensal ?? 0 : 0 })) };
@@ -9,7 +9,7 @@ export function novoCustoMensal(db: DB, mes: string): CustoMensal {
 /** Números do mês calculados a partir do que já está lançado: pedidos aprovados, contas do Financeiro e impostos das Configurações. Nada é digitado à mão. */
 export function custosDoMes(db: DB, mes: string): CustoMensal {
   const faturamento = round2(receitasDoMes(db.orcamentos, mes).reduce((s, o) => s + totalOrc(db, o), 0));
-  const pctImp = db.impostos.reduce((s, i) => s + Math.max(0, i.percentual), 0) / 100;
+  const pctImp = percentualImposto(db);
   const fixos: ItemCustoMensal[] = faturasDoMes(db.contas, mes)
     .filter((f) => f.conta.centro === "fixa" && !despesaDeImposto(f.conta.descricao))
     .map((f) => ({ id: `${f.conta.id}-${f.parcela.vencimento}`, descricao: f.conta.descricao, centro: "fixa" as CentroDespesa, valor: Math.max(0, f.parcela.valor) }));

@@ -5,7 +5,7 @@ import { rentabilidadeOrc } from "@/lib/rentabilidade";
 const db = (empresa: Partial<DB["empresa"]> = {}, imp = 0): DB => ({
   pessoas: [], produtos: [], acabamentos: [], contas: [], funcionarios: [], orcamentos: [],
   materiais: [{ id: "m", nome: "M", quantidade: 1, preco: 100, unidade: "un", produtos: [] }],
-  processos: [], impostos: imp ? [{ id: "i", nome: "I", percentual: imp }] : [],
+  processos: [], impostos: imp ? [{ id: "i", nome: "Simples Nacional", percentual: imp }] : [],
   empresa: { nome: "", cnpj: "", telefone: "", email: "", endereco: "", logo: "", margem: 40, custoFixoMensal: 0, ...empresa },
 });
 const linha = { id: "l", quant: 1, produtoId: "", materialId: "m", processoId: "", acabamentoIds: [], altura: 1, largura: 1 };
@@ -24,5 +24,18 @@ describe("margem e lucro do orçamento", () => {
   it("Pix sem taxa mantém lucro de 40% do preço", () => {
     const r = rentabilidadeOrc(db({ margemSobreVenda: true, taxasPagamento: { "Cartão de crédito": 5 } }), orc({ forma: "Pix", entrada: 0 }));
     expect(r.lucro).toBe(66.67); expect(r.margem).toBe(40);
+  });
+});
+
+describe("imposto só do Simples Nacional", () => {
+  it("outros impostos não entram no preço", () => {
+    const d = db({ margemSobreVenda: true }, 10);
+    d.impostos.push({ id: "x", nome: "ISS", percentual: 20 });
+    expect(precoUnit(d, linha)).toBe(200);
+  });
+  it("taxa do cartão só no crédito", () => {
+    const d = db({ taxasPagamento: { "Cartão de crédito": 5, Pix: 10 } });
+    expect(precoUnit(d, linha, "Pix")).toBe(140);
+    expect(precoUnit(d, linha, "Cartão de crédito")).toBe(147.37);
   });
 });

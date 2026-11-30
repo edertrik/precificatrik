@@ -4,7 +4,7 @@ import type { DB } from "@/lib/store";
 
 const db = (fixo: number, fat: number, margem: number, imp = 10, contas: DB["contas"] = []): DB => ({
   pessoas: [], produtos: [], materiais: [], acabamentos: [], processos: [], orcamentos: [], funcionarios: [], contas,
-  impostos: [{ id: "i", nome: "NF", percentual: imp }],
+  impostos: [{ id: "i", nome: "Simples Nacional", percentual: imp }],
   empresa: { nome: "", cnpj: "", telefone: "", email: "", endereco: "", logo: "", margem, margemSobreVenda: true, custoFixoMensal: fixo, faturamentoPrevistoMensal: fat, despesasVariaveis: [{ nome: "Comissão", percentual: 3 }] },
 });
 
