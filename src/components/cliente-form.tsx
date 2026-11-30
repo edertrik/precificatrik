@@ -50,7 +50,7 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect }: {
       </Field>
       <Field label={p.pf ? "CPF" : "CNPJ"} {...(tipoSelect ? { className: "sm:col-span-2" } : {})}>
         <div className="flex gap-2">
-          <input className="field" value={p.documento} onChange={(e) => set("documento", e.target.value)} />
+          <input aria-label={p.pf ? "CPF" : "CNPJ"} className="field min-w-0" value={p.documento} onChange={(e) => set("documento", e.target.value)} />
           {!p.pf && (
             <Button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={buscar}>
               <SearchIcon size={14} />
@@ -103,7 +103,7 @@ export function NovoClienteModal({
     setBusy(true);
     try {
       const r = await buscarCNPJ(p.documento);
-      setP((atual) => preencherReceita(atual, r));
+      setP((atual) => atual.documento === p.documento && !atual.pf ? preencherReceita(atual, r) : atual);
       toast.success("Dados preenchidos pelo CNPJ");
     } catch (e) {
       toast.error((e as Error).message);

@@ -44,7 +44,7 @@ function Clientes() {
     setBusy(true);
     try {
       const r = await buscarCNPJ(edit.documento);
-      setEdit(preencherReceita(edit, r));
+      setEdit((atual) => atual && atual.documento === edit.documento && !atual.pf ? preencherReceita(atual, r) : atual);
       toast.success("Dados preenchidos pelo CNPJ");
     } catch (e) {
       toast.error((e as Error).message);

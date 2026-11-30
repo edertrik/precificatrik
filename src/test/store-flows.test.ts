@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { buscarCNPJ, resetDemo, totalOrc, update, type DB, type Orcamento, type Pessoa } from "@/lib/store";
+import { resetDemo, totalOrc, update, type DB, type Orcamento, type Pessoa } from "@/lib/store";
+import { consultarCNPJ as buscarCNPJ } from "@/lib/cnpj";
 
 const snapshot = (): DB => {
   let db!: DB;
@@ -51,7 +52,7 @@ describe("consultar CNPJ", () => {
       }), { status: 200 }),
     );
     const r = await buscarCNPJ("12.345.678/0001-90");
-    expect(fetchMock).toHaveBeenCalledWith("https://brasilapi.com.br/api/cnpj/v1/12345678000190");
+    expect(fetchMock).toHaveBeenCalledWith("https://brasilapi.com.br/api/cnpj/v1/12345678000190", expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(r.nome).toBe("EMPRESA X LTDA");
     expect(r.endereco).toBe("Rua B, 10, Centro, São Paulo/SP, 01000000");
   });

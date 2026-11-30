@@ -1,11 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2, Search } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { themes, normalizeTheme } from "@/lib/themes";
 import { Field, PageHeader } from "@/components/kit";
 import { DiagnosticoMarkup } from "@/components/diagnostico-markup";
-import { percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
+import { buscarCNPJ, percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
+import { preencherEmpresaCNPJ } from "@/lib/company";
 
 export const Route = createFileRoute("/configuracoes")({
   head: () => ({
@@ -24,6 +26,17 @@ export const Route = createFileRoute("/configuracoes")({
 function Config() {
   const db = useDB();
   const e = db.empresa;
+  const [busy, setBusy] = useState(false);
+  const buscar = async () => {
+    setBusy(true);
+    try {
+      const dados = await buscarCNPJ(e.cnpj);
+      update((d) => d.empresa.cnpj === e.cnpj ? { ...d, empresa: preencherEmpresaCNPJ(d.empresa, dados) } : d);
+      toast.success("Dados preenchidos pelo CNPJ");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível consultar o CNPJ.");
+    } finally { setBusy(false); }
+  };
   const custoPercentual = percentualCustoFixo(db);
   const simples = db.impostos.find((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional");
   const setE = (k: keyof Empresa, v: string | number) => update((d) => ({ ...d, empresa: { ...d.empresa, [k]: v } }));
@@ -47,7 +60,7 @@ function Config() {
           <h2 className="font-semibold sm:col-span-2">Empresa</h2>
           <Field label="Razão social" className="sm:col-span-2"><input className="field" value={e.nome} onChange={(x) => setE("nome", x.target.value)} /></Field>
           <Field label="Nome fantasia" className="sm:col-span-2"><input className="field" value={e.nomeFantasia ?? ""} onChange={(x) => setE("nomeFantasia", x.target.value)} /></Field>
-          <Field label="CNPJ"><input className="field" value={e.cnpj} onChange={(x) => setE("cnpj", x.target.value)} /></Field>
+          <Field label="CNPJ" className="sm:col-span-2"><div className="flex flex-wrap gap-2"><input aria-label="CNPJ" className="field min-w-0 flex-1" value={e.cnpj} onChange={(x) => setE("cnpj", x.target.value)} /><Button className="btn btn-ghost" disabled={busy} onClick={buscar}><Search size={14} />{busy ? "Buscando..." : "Buscar CNPJ"}</Button></div></Field>
           <Field label="Inscrição estadual"><input className="field" value={e.inscricaoEstadual ?? ""} onChange={(x) => setE("inscricaoEstadual", x.target.value)} /></Field>
           <Field label="Inscrição municipal"><input className="field" value={e.inscricaoMunicipal ?? ""} onChange={(x) => setE("inscricaoMunicipal", x.target.value)} /></Field>
           <Field label="Telefone"><input className="field" type="tel" value={e.telefone} onChange={(x) => setE("telefone", x.target.value)} /></Field>

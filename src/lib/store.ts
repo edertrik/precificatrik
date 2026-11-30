@@ -4,6 +4,8 @@ import { importarCatalogo, somenteLista } from "./catalogo";
 import { inicializarModeloDespesasFixas } from "./modelo-despesas-fixas";
 import { excluirForaDaLista, inicializarListaAtualizada } from "./lista-atualizacao";
 import { aplicarVinculos } from "./vinculos";
+import { consultarEmpresaCNPJ } from "./cnpj.functions";
+import { validarCNPJ } from "./cnpj";
 
 export type Unidade = "m2" | "un";
 export const UNIDADES_MEDIDA = ["un", "m", "m²", "ml (metro linear)", "cm", "mm", "kg", "g", "L", "mL", "h", "min", "serviço", "pacote", "folha", "par", "kit"] as const;
@@ -454,26 +456,9 @@ export function gerarParcelas(total: number, n: number, primeiro: string, interv
 }
 
 export async function buscarCNPJ(cnpj: string) {
-  const n = cnpj.replace(/\D/g, "");
-  if (n.length !== 14) throw new Error("CNPJ deve ter 14 dígitos");
-  const r = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${n}`);
-  if (!r.ok) throw new Error("CNPJ não encontrado");
-  const j = await r.json();
-  return {
-    nome: j.razao_social || j.nome_fantasia || "",
-    nomeFantasia: j.nome_fantasia || "",
-    telefone: j.ddd_telefone_1 || "",
-    email: j.email || "",
-    logradouro: [j.descricao_tipo_de_logradouro, j.logradouro].filter(Boolean).join(" "),
-    numero: j.numero || "",
-    complemento: j.complemento || "",
-    bairro: j.bairro || "",
-    cidade: j.municipio || "",
-    uf: j.uf || "",
-    cep: j.cep || "",
-    endereco: [j.logradouro, j.numero, j.complemento, j.bairro, `${j.municipio}/${j.uf}`, j.cep].filter(Boolean).join(", "),
-    contato: j.nome_fantasia || "",
-  };
+  const result = await consultarEmpresaCNPJ({ data: { cnpj: validarCNPJ(cnpj) } });
+  if (!result.dados) throw new Error(result.erro || "Não foi possível consultar o CNPJ.");
+  return result.dados;
 }
 
 /** Grava custo e preço atuais em cada linha ainda não congelada. */

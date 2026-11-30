@@ -5,7 +5,7 @@ import { Field, Modal, PageHeader } from "@/components/kit";
 import { ETAPAS_CRM, uid, update, useDB, type EtapaCrm, type Lead } from "@/lib/store";
 
 export const Route = createFileRoute("/crm")({
-  head: () => ({ meta: [{ title: "CRM — Gestão Gráfica" }, { name: "description", content: "Acompanhe cada atendimento do contato até o pronto." }] }),
+  head: () => ({ meta: [{ title: "CRM — Gestão Gráfica" }, { name: "description", content: "Acompanhe cada atendimento do contato até o pronto." }, { property: "og:title", content: "CRM — Gestão Gráfica" }, { property: "og:description", content: "Acompanhe os atendimentos, a criação de arte, aprovação e produção." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: Crm,
 });
 

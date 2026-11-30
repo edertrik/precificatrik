@@ -1,4 +1,5 @@
 # Melhorias das configurações
+- [x] Corrigir e verificar consulta por CNPJ nos cadastros de clientes, fornecedores e empresa.
 - [x] Completar identidade e endereço da empresa, preservando dados existentes.
 - [x] Incluir identidade, logo e dados completos no PDF de orçamento.
 - [x] Oferecer oito temas persistentes, incluindo noturno.
