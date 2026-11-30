@@ -222,17 +222,17 @@ function Editor() {
               const catProd = cat(db.produtos.find((p) => p.id === l.produtoId));
               const mesmaCat = (x: { categoria?: string }) => !catProd || !cat(x) || cat(x) === catProd || cat(x).startsWith("tercei") || cat(x).startsWith("terceri");
               const selMats = materiaisLinha(l);
-              const mats = !l.produtoId ? [] : db.materiais.filter((m) => (ativo(m) || selMats.includes(m.id)) && (m.produtos.length ? m.produtos.includes(l.produtoId) : mesmaCat(m)));
-              const matsSel = db.materiais.filter((m) => selMats.includes(m.id));
-              const procs = !selMats.length ? [] : db.processos.filter((p) => (ativo(p) || p.id === l.processoId) && (matsSel.some((m) => m.processos?.length) ? matsSel.some((m) => m.processos?.includes(p.id)) : mesmaCat(p)));
-              const acabs = !selMats.length ? [] : db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && (a.materiais.length ? selMats.some((m) => a.materiais.includes(m)) : mesmaCat(a)));
+              const doProduto = (x: { produtos?: string[]; categoria?: string }) => (x.produtos?.length ? x.produtos.includes(l.produtoId) : mesmaCat(x));
+              const mats = !l.produtoId ? [] : db.materiais.filter((m) => (ativo(m) || selMats.includes(m.id)) && doProduto(m));
+              const procs = !l.produtoId ? [] : db.processos.filter((p) => (ativo(p) || p.id === l.processoId) && doProduto(p));
+              const acabs = !l.produtoId ? [] : db.acabamentos.filter((a) => (ativo(a) || l.acabamentoIds.includes(a.id)) && doProduto(a));
               return (
                 <tr key={l.id} className="align-top">
                   <td className="p-1 pt-3 text-center text-muted-foreground">{i + 1}</td>
                   <td className="w-16 p-1"><input className="field" type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
                   <td className="p-1"><select aria-label="Produto" className="field" value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, processoId: "", materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
                     <option value="">—</option>{db.produtos.filter((p) => ativo(p) || p.id === l.produtoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="p-1"><Acabs label="Material" vazio={l.produtoId ? "Nenhum material para este produto" : "Escolha o produto primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1), processoId: "", acabamentoIds: [] })} /></td>
+                  <td className="p-1"><Acabs label="Material" vazio={l.produtoId ? "Nenhum material para este produto" : "Escolha o produto primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /></td>
                   <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value })}>
                     <option value="">{selMats.length ? "—" : "Escolha o material"}</option>{procs.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="w-48 p-1"><Acabs label="Acabamento" vazio={selMats.length ? "Nenhum acabamento para o material" : "Escolha o material primeiro"} opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>

@@ -55,6 +55,8 @@ export type Acabamento = {
   preco: number;
   modo: Unidade | "material";
   materiais: string[];
+  /** Produtos em que o acabamento aparece. */
+  produtos?: string[];
 } & CadastroExtra;
 export type Etapa = "corte" | "impressao" | "acabamento";
 export const ETAPAS: { id: Etapa; nome: string }[] = [{ id: "corte", nome: "Corte" }, { id: "impressao", nome: "Impressão" }, { id: "acabamento", nome: "Acabamento" }];

@@ -118,8 +118,8 @@ export function Itens() {
   const novo = () => {
     if (aba === "produtos") setProd({ id: "", nome: "", icone: "Package" });
     if (aba === "materiais") setMat({ id: "", nome: "", quantidade: 0, preco: 0, perda: 3, unidade: "m2", produtos: [] });
-    if (aba === "acabamentos") setAcab({ id: "", nome: "", quantidade: 0, preco: 0, modo: "m2", materiais: [] });
-    if (aba === "processos") setProc({ id: "", nome: "", preco: 20, unidade: "m2" });
+    if (aba === "acabamentos") setAcab({ id: "", nome: "", quantidade: 0, preco: 0, modo: "m2", materiais: [], produtos: [] });
+    if (aba === "processos") setProc({ id: "", nome: "", preco: 20, unidade: "m2", produtos: [] });
   };
   const del = (id: string) => confirm("Excluir item?") && update((d) => ({ ...d, [aba]: (d[aba] as { id: string }[]).filter((x) => x.id !== id) }));
   const nomes = (ids: string[], arr: { id: string; nome: string }[]) => arr.filter((a) => ids.includes(a.id)).map((a) => a.nome).join(", ");
@@ -166,11 +166,11 @@ export function Itens() {
           </tbody></table>
         )}
         {aba === "acabamentos" && (
-          <table className="tbl"><thead><tr><th>Acabamento</th><th>Categoria</th><th>Ativo</th><th>Preço</th><th>Materiais</th><th /></tr></thead><tbody>
+          <table className="tbl"><thead><tr><th>Acabamento</th><th>Categoria</th><th>Ativo</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
             {db.acabamentos.filter(vis).map((a) => (
               <tr key={a.id}><td className="font-semibold">{a.nome}</td><td className="text-xs">{a.categoria}</td><td>{chave(a)}</td>
                 <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)} {un(a.modo)}</td>
-                <td className="text-xs text-muted-foreground">{nomes(a.materiais, db.materiais)}</td>{acts(() => setAcab(a), a.id)}</tr>
+                <td className="text-xs text-muted-foreground">{nomes(a.produtos ?? [], db.produtos)}</td>{acts(() => setAcab(a), a.id)}</tr>
             ))}
           </tbody></table>
         )}
@@ -197,9 +197,8 @@ export function Itens() {
           <Field label="Nome" className="col-span-2"><input className="field" value={mat.nome} onChange={(e) => setMat({ ...mat, nome: e.target.value })} /></Field>
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={mat.preco} onChange={(e) => setMat({ ...mat, preco: +e.target.value })} /></Field>
           <Field label="Cobrança" className="col-span-2"><select className="field" value={mat.unidade} onChange={(e) => setMat({ ...mat, unidade: e.target.value as Material["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
-          <Extra v={mat} set={setMat} campos={["categoria", "medida", "fornecedor", "dimensoes", "perda"]} />
+          <Extra v={mat} set={setMat} campos={["categoria", "fornecedor", "dimensoes", "perda"]} />
           <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={mat.produtos} onChange={(v) => setMat({ ...mat, produtos: v })} /></Field>
-          <Field label="Aparece nos processos (vazio = todos)" className="col-span-2"><Checks opts={db.processos} value={mat.processos ?? []} onChange={(v) => setMat({ ...mat, processos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!mat.nome) return; salvarItem("materiais", mat); setMat(null); }} /></div>
         </div>)}
       </Modal>
@@ -210,8 +209,8 @@ export function Itens() {
           <Field label={acab.modo === "material" ? "Fator (ex.: 0.1 = 10%)" : "Preço (R$)"}><input className="field" type="number" step="0.01" value={acab.preco} onChange={(e) => setAcab({ ...acab, preco: +e.target.value })} /></Field>
           <Field label="Cobrança" className="col-span-2"><select className="field" value={acab.modo} onChange={(e) => setAcab({ ...acab, modo: e.target.value as Acabamento["modo"] })}>
             <option value="m2">Por m²</option><option value="un">Unitário</option><option value="material">Vinculado ao preço do material</option></select></Field>
-          <Extra v={acab} set={setAcab} campos={["categoria", "medida"]} />
-          <Field label="Aparece nos materiais" className="col-span-2"><Checks opts={db.materiais} value={acab.materiais} onChange={(v) => setAcab({ ...acab, materiais: v })} /></Field>
+          <Extra v={acab} set={setAcab} campos={["categoria", "dimensoes"]} />
+          <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={acab.produtos ?? []} onChange={(v) => setAcab({ ...acab, produtos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!acab.nome) return; salvarItem("acabamentos", acab); setAcab(null); }} /></div>
         </div>)}
       </Modal>
@@ -222,7 +221,7 @@ export function Itens() {
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={proc.preco} onChange={(e) => setProc({ ...proc, preco: +e.target.value })} /></Field>
           <Field label="Cobrança"><select className="field" value={proc.unidade} onChange={(e) => setProc({ ...proc, unidade: e.target.value as Processo["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
           <Extra v={proc} set={setProc} campos={["setor", "maquina", "funcionario", "categoria"]} />
-          <Field label="Aparece nos produtos (vazio = todos)" className="col-span-2"><Checks opts={db.produtos} value={proc.produtos ?? []} onChange={(v) => setProc({ ...proc, produtos: v })} /></Field>
+          <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={proc.produtos ?? []} onChange={(v) => setProc({ ...proc, produtos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!proc.nome) return; salvarItem("processos", proc); setProc(null); }} /></div>
         </div>)}
       </Modal>

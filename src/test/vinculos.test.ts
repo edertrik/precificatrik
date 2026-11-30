@@ -17,5 +17,10 @@ describe("vínculos produto > material > processo > acabamento", () => {
   });
   it("Lona vai para eco-solvente e não para laser", () => expect(r.materiais.find((m) => m.id === "lona")?.processos).toEqual(["eco"]));
   it("Ilhós aparece na lona", () => expect(r.acabamentos[0]?.materiais).toEqual(["lona"]));
+  it("processo e acabamento passam a ligar direto ao produto", () => {
+    expect(r.processos.find((p) => p.id === "eco")?.produtos).toContain("banner");
+    expect(r.processos.find((p) => p.id === "laser")?.produtos).toEqual([]);
+    expect(r.acabamentos[0]?.produtos).toContain("banner");
+  });
   it("roda uma vez só", () => expect(aplicarVinculos({ ...r, materiais: [] }).materiais).toEqual([]));
 });

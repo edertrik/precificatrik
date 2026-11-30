@@ -73,7 +73,24 @@ const ids = (lista: { id: string; nome: string }[], alvos: RegExp[]) => lista.fi
 
 /** Uma única vez: cria os vínculos Produto → Material → Processo → Acabamento pelo nome dos itens. */
 export function aplicarVinculos(db: DB): DB {
-  if (db.vinculosVersao === 1) return db;
+  return vincularPorProduto(vincularV1(db));
+}
+
+/** Uma única vez: material, processo e acabamento passam a se ligar direto ao produto, herdando as ligações antigas. */
+export function vincularPorProduto(db: DB): DB {
+  if ((db.vinculosVersao ?? 0) >= 2) return db;
+  const prodsDe = (matIds: string[]) => [...new Set(db.materiais.filter((m) => matIds.includes(m.id)).flatMap((m) => m.produtos))];
+  const processos = db.processos.map((p) => {
+    if (p.produtos?.length) return p;
+    const herdado = prodsDe(db.materiais.filter((m) => m.processos?.includes(p.id)).map((m) => m.id));
+    return { ...p, produtos: herdado };
+  });
+  const acabamentos = db.acabamentos.map((a) => (a.produtos?.length ? a : { ...a, produtos: prodsDe(a.materiais) }));
+  return { ...db, processos, acabamentos, vinculosVersao: 2 };
+}
+
+function vincularV1(db: DB): DB {
+  if ((db.vinculosVersao ?? 0) >= 1) return db;
   const materiais = db.materiais.map((m) => {
     const produtos = db.produtos.filter((p) => casa(p.nome, PRODUTO_MATERIAIS).some((a) => a.test(n(m.nome)))).map((p) => p.id);
     const processos = ids(db.processos, casa(m.nome, MATERIAL_PROCESSOS));
