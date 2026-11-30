@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ClientesRouteImport } from './routes/clientes'
 import { Route as ConfiguracoesRouteImport } from './routes/configuracoes'
 import { Route as ContatoRouteImport } from './routes/contato'
+import { Route as CrmRouteImport } from './routes/crm'
 import { Route as CustosMensaisRouteImport } from './routes/custos-mensais'
 import { Route as CustosProcessoRouteImport } from './routes/custos-processo'
 import { Route as FinanceiroRouteImport } from './routes/financeiro'
@@ -41,6 +42,11 @@ const ConfiguracoesRoute = ConfiguracoesRouteImport.update({
 const ContatoRoute = ContatoRouteImport.update({
   id: '/contato',
   path: '/contato',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CrmRoute = CrmRouteImport.update({
+  id: '/crm',
+  path: '/crm',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustosMensaisRoute = CustosMensaisRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/contato': typeof ContatoRoute
+  '/crm': typeof CrmRoute
   '/custos-mensais': typeof CustosMensaisRoute
   '/custos-processo': typeof CustosProcessoRoute
   '/financeiro': typeof FinanceiroRoute
@@ -109,6 +116,7 @@ export interface FileRoutesByTo {
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/contato': typeof ContatoRoute
+  '/crm': typeof CrmRoute
   '/custos-mensais': typeof CustosMensaisRoute
   '/custos-processo': typeof CustosProcessoRoute
   '/financeiro': typeof FinanceiroRoute
@@ -125,6 +133,7 @@ export interface FileRoutesById {
   '/clientes': typeof ClientesRoute
   '/configuracoes': typeof ConfiguracoesRoute
   '/contato': typeof ContatoRoute
+  '/crm': typeof CrmRoute
   '/custos-mensais': typeof CustosMensaisRoute
   '/custos-processo': typeof CustosProcessoRoute
   '/financeiro': typeof FinanceiroRoute
@@ -142,6 +151,7 @@ export interface FileRouteTypes {
     | '/clientes'
     | '/configuracoes'
     | '/contato'
+    | '/crm'
     | '/custos-mensais'
     | '/custos-processo'
     | '/financeiro'
@@ -157,6 +167,7 @@ export interface FileRouteTypes {
     | '/clientes'
     | '/configuracoes'
     | '/contato'
+    | '/crm'
     | '/custos-mensais'
     | '/custos-processo'
     | '/financeiro'
@@ -172,6 +183,7 @@ export interface FileRouteTypes {
     | '/clientes'
     | '/configuracoes'
     | '/contato'
+    | '/crm'
     | '/custos-mensais'
     | '/custos-processo'
     | '/financeiro'
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   ClientesRoute: typeof ClientesRoute
   ConfiguracoesRoute: typeof ConfiguracoesRoute
   ContatoRoute: typeof ContatoRoute
+  CrmRoute: typeof CrmRoute
   CustosMensaisRoute: typeof CustosMensaisRoute
   CustosProcessoRoute: typeof CustosProcessoRoute
   FinanceiroRoute: typeof FinanceiroRoute
@@ -227,6 +240,13 @@ declare module '@tanstack/react-router' {
       path: '/contato'
       fullPath: '/contato'
       preLoaderRoute: typeof ContatoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/crm': {
+      id: '/crm'
+      path: '/crm'
+      fullPath: '/crm'
+      preLoaderRoute: typeof CrmRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/custos-mensais': {
@@ -300,6 +320,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientesRoute: ClientesRoute,
   ConfiguracoesRoute: ConfiguracoesRoute,
   ContatoRoute: ContatoRoute,
+  CrmRoute: CrmRoute,
   CustosMensaisRoute: CustosMensaisRoute,
   CustosProcessoRoute: CustosProcessoRoute,
   FinanceiroRoute: FinanceiroRoute,

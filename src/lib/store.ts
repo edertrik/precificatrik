@@ -159,7 +159,12 @@ export type Empresa = {
   valorHoraAutomatico?: boolean;
 };
 
+export const ETAPAS_CRM = ["Contato", "Criação de Arte", "Aprovação", "Produção", "Pronto"] as const;
+export type EtapaCrm = (typeof ETAPAS_CRM)[number];
+export type Lead = { id: string; nome: string; telefone: string; descricao: string; etapa: EtapaCrm; criadoEm: string };
+
 export type DB = {
+  leads?: Lead[];
   pessoas: Pessoa[];
   produtos: Produto[];
   materiais: Material[];

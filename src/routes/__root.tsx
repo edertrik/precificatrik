@@ -10,7 +10,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
-import { LayoutDashboard, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer, MessageCircle } from "lucide-react";
+import { LayoutDashboard, KanbanSquare, Users, Boxes, FileText, ClipboardCheck, Wallet, Settings, Printer, MessageCircle } from "lucide-react";
 
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeSync } from "@/components/theme-sync";
@@ -81,6 +81,7 @@ export const nav = [
   { to: "/", label: "Painel", icon: LayoutDashboard },
   { to: "/clientes", label: "Clientes e fornecedores", icon: Users },
   { to: "/itens", label: "Itens", icon: Boxes },
+  { to: "/crm", label: "CRM", icon: KanbanSquare },
   { to: "/orcamentos", label: "Orçamentos", icon: FileText },
   { to: "/pedidos", label: "Pedidos aprovados", icon: ClipboardCheck },
   { to: "/financeiro", label: "Financeiro", icon: Wallet },
