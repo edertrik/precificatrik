@@ -9,7 +9,7 @@ import { NovoClienteModal } from "@/components/cliente-form";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
 import { dataValida, desfazerPagamento, deslocarMes, editarConta, mesValido, pagarFatura, receitasDoMes, receberPedido, resumoDespesasDoMes, type Fatura } from "@/lib/financeiro";
-import { brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
+import { camposBuscaPessoa, brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
   head: () => ({ meta: [
@@ -36,11 +36,11 @@ function Financeiro() {
   const [pagamento, setPagamento] = useState<{ fatura?: Fatura; pedidoId?: string } | null>(null);
   const [dataPagamento, setDataPagamento] = useState(hoje);
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "";
-  const contas = db.contas.filter((c) => match(q, c.descricao, nome(c.fornecedorId)));
+  const contas = db.contas.filter((c) => match(q, c.descricao, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === c.fornecedorId))));
   const { faturas, pagamentos, total, pago: quitado, aberto } = resumoDespesasDoMes(contas, mes);
-  const receitasMes = receitasDoMes(db.orcamentos, mes).filter((o) => match(q, o.numero, nome(o.clienteId)));
+  const receitasMes = receitasDoMes(db.orcamentos, mes).filter((o) => match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId))));
   const receitas = q.trim()
-    ? db.orcamentos.filter((o) => o.status === "aprovado" && match(q, o.numero, nome(o.clienteId))).sort((a, b) => (b.dataPagamento ?? b.data).localeCompare(a.dataPagamento ?? a.data))
+    ? db.orcamentos.filter((o) => o.status === "aprovado" && match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId)))).sort((a, b) => (b.dataPagamento ?? b.data).localeCompare(a.dataPagamento ?? a.data))
     : receitasMes;
   const abrirNova = (centro: CentroDespesa) => { setEditarId(null); setForm(novoForm(centro)); setNova(true); };
   const editar = (c: ContaPagar) => {

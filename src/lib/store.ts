@@ -20,6 +20,8 @@ export type Pessoa = {
   nome: string;
   contato: string;
   telefone: string;
+  telefoneFixo?: string;
+  celular?: string;
   email: string;
   endereco: string;
   observacoes: string;
@@ -32,6 +34,10 @@ export type Pessoa = {
   uf?: string;
   cep?: string;
 };
+
+/** Campos usados nas buscas: razão social, fantasia, contato, documento, e-mail e os três telefones. */
+export const camposBuscaPessoa = (p?: Pessoa): string[] =>
+  p ? [p.nome, p.nomeFantasia ?? "", p.contato, p.documento, p.email, p.telefone, p.telefoneFixo ?? "", p.celular ?? ""] : [];
 
 /** Monta o endereço completo a partir dos campos separados (mantém o antigo se vazios). */
 export function enderecoPessoa(p: Pessoa): string {

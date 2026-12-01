@@ -61,5 +61,14 @@ export function Icone({ name, size = 18 }: { name: string; size?: number }) {
   return <I size={size} />;
 }
 
-export const match = (q: string, ...vals: (string | number | undefined)[]) =>
-  !q || vals.some((v) => String(v ?? "").toLowerCase().includes(q.toLowerCase()));
+/** Busca sem diferenciar maiúsculas/acentos; números (telefone, CNPJ) também batem só pelos dígitos. */
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+export const match = (q: string, ...vals: (string | number | undefined)[]) => {
+  const t = norm(q.trim());
+  if (!t) return true;
+  const dig = /\d/.test(t) && !/[a-z]/.test(t) ? t.replace(/\D/g, "") : "";
+  return vals.some((v) => {
+    const s = String(v ?? "");
+    return norm(s).includes(t) || (dig.length > 0 && s.replace(/\D/g, "").includes(dig));
+  });
+};

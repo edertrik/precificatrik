@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Pencil, Trash2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Badge, Modal, PageHeader, Search, match } from "@/components/kit";
-import { buscarCNPJ, enderecoPessoa, uid, update, useDB, type Pessoa } from "@/lib/store";
+import { camposBuscaPessoa, buscarCNPJ, enderecoPessoa, uid, update, useDB, type Pessoa } from "@/lib/store";
 import { CamposPessoa, preencherReceita } from "@/components/cliente-form";
 import { avisoContatoExistente, contatoPorDocumento, gravarContato } from "@/lib/contatos";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ function Clientes() {
   const [edit, setEdit] = useState<Pessoa | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const lista = db.pessoas.filter((p) => (filtro === "todos" || p.tipo === filtro) && match(q, p.nome, p.documento, p.telefone, p.email, p.contato));
+  const lista = db.pessoas.filter((p) => (filtro === "todos" || p.tipo === filtro) && match(q, ...camposBuscaPessoa(p)));
 
   const salvar = () => {
     if (!edit) return;

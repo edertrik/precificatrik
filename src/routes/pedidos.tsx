@@ -5,7 +5,7 @@ import { Badge, PageHeader, Search, match } from "@/components/kit";
 import { Th, useOrdem } from "@/components/ordenar";
 import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
 import { receberPedido } from "@/lib/financeiro";
-import { brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
+import { camposBuscaPessoa, brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/pedidos")({
   head: () => ({
@@ -28,7 +28,7 @@ function Pedidos() {
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "—";
   const ord = useOrdem<"numero" | "cliente" | "data" | "situacao" | "etapa" | "valor">("data");
   const lista = ord.ordenar(
-    db.orcamentos.filter((o) => o.status === "aprovado" && (f === "todos" || (f === "pagos" ? o.pago : !o.pago)) && match(q, o.numero, nome(o.clienteId))),
+    db.orcamentos.filter((o) => o.status === "aprovado" && (f === "todos" || (f === "pagos" ? o.pago : !o.pago)) && match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId)))),
     (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "etapa" ? etapaAtual(o) : k === "situacao" ? (o.pago ? 1 : 0) : totalOrc(db, o)),
   );
   const confirmar = (id: string) => {

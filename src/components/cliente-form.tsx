@@ -64,6 +64,8 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocume
       {!p.pf && txt("nomeFantasia", "Nome fantasia", "sm:col-span-2")}
       {txt("contato", "Contato")}
       {txt("telefone", "Telefone / WhatsApp")}
+      {txt("telefoneFixo", "Telefone fixo", undefined, "tel")}
+      {txt("celular", "Celular", undefined, "tel")}
       {txt("email", "E-mail", "sm:col-span-2", "email")}
       {txt("cep", "CEP")}
       {txt("logradouro", "Rua")}

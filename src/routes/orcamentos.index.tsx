@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Badge, PageHeader, Search, match } from "@/components/kit";
 import { Th, useOrdem } from "@/components/ordenar";
 import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
-import { brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
+import { camposBuscaPessoa, brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/")({
   head: () => ({
@@ -29,7 +29,7 @@ function Lista() {
   const pagto = (o: (typeof db.orcamentos)[number]) =>
     o.status !== "aprovado" ? "" : o.pago ? "Pago" : o.pagamento?.forma?.startsWith("Boleto") ? "Boleto" : "Em aberto";
   const lista = ord.ordenar(
-    db.orcamentos.filter((o) => (st === "todos" || o.status === st) && match(q, o.numero, nome(o.clienteId))),
+    db.orcamentos.filter((o) => (st === "todos" || o.status === st) && match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId)))),
     (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "status" ? etapaAtual(o) : k === "pagamento" ? pagto(o) : totalOrc(db, o)),
   );
   return (

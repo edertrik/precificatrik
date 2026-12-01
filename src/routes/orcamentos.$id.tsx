@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { QuotePrintInterno } from "@/components/quote-print-interno";
-import { ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -79,7 +79,7 @@ function Editor() {
   const cliente = db.pessoas.find((p) => p.id === orc.clienteId);
   const clientesFiltrados = db.pessoas
     .filter((p) => p.tipo === "cliente")
-    .filter((p) => match(buscaCliente, p.nome, p.documento, p.telefone, p.email, p.contato));
+    .filter((p) => match(buscaCliente, ...camposBuscaPessoa(p)));
 
   const salvar = (status = orc.status) => {
     if (!orc.clienteId) { toast.error("Selecione o cliente"); return false; }
