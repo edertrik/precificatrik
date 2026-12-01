@@ -241,8 +241,8 @@
   .quote-number { width: 130px; text-align: right; flex-shrink: 0; }
   .quote-print-header-main { align-items: center; gap: 24px; padding-bottom: 14px; }
   .quote-print-header-main > img { width: 170px; height: 108px; object-fit: contain; flex-shrink: 0; }
-  .quote-company-main { flex: 1; min-width: 0; line-height: 1.35; }
-  .quote-company-main h1 { font-size: 13pt; margin-bottom: 2px; }
+  .quote-company-main { flex: 1; min-width: 0; font-size: 9pt; line-height: 1.35; }
+  .quote-company-main h1 { font-size: 12pt; margin-bottom: 2px; }
   .quote-number-main { width: 175px; text-align: right; flex-shrink: 0; }
   .quote-number-main h2 { font-size: 17pt; }
   .quote-number-main p { font-size: 12pt; margin-top: 8px; }
