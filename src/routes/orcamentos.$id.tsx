@@ -250,7 +250,7 @@ function Editor() {
               return (
                 <tr key={l.id} className="align-top">
                   <td className="p-1 pt-3 text-center text-muted-foreground">{i + 1}</td>
-                  <td className="w-16 p-1"><input className="field" type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
+                  <td className="w-16 p-1"><input aria-label="Quantidade" className="field" type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
                   <td className="p-1"><select aria-label="Produto" className="field" value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, processoId: "", materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
                     <option value="">—</option>{db.produtos.filter((p) => ativo(p) || p.id === l.produtoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
                   <td className="p-1"><Acabs label="Material" vazio={l.produtoId ? "Nenhum material para este produto" : "Escolha o produto primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /></td>

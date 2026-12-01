@@ -33,7 +33,7 @@ describe("custos simplificados", () => {
     const material = d.materiais[0];
     if (!material) throw new Error("Material ausente");
     material.unidade = "un";
-    expect(custoLinha(d, linha)).toBeCloseTo(50.3);
+    expect(custoLinha(d, linha)).toBeCloseTo(30.3);
   });
   it("taxa só no crédito: crédito 93,23; Pix e débito 86,57", () => {
     const d = dados();

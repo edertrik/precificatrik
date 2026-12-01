@@ -392,7 +392,8 @@ export const materiaisLinha = (l: LinhaOrc) => [l.materialId, ...(l.materiaisExt
 
 export function custoLinha(db: DB, l: LinhaOrc): number {
   if (l.congelado) return l.congelado.custo;
-  const area = (l.altura || 0) * (l.largura || 0);
+  // Em itens unitários, as medidas descrevem o layout, não multiplicam os custos.
+  const area = cobraPorM2(db, l) ? areaLinha(l) : 1;
   const proc = db.processos.find((p) => p.id === l.processoId);
   let precoMat = 0;
   for (const id of materiaisLinha(l)) {
