@@ -239,7 +239,16 @@
   .quote-print-header > img { width: 90px; height: 90px; object-fit: contain; }
   .quote-company { flex: 1; min-width: 0; }
   .quote-number { width: 130px; text-align: right; flex-shrink: 0; }
+  .quote-print-header-main { align-items: center; gap: 24px; padding-bottom: 14px; }
+  .quote-print-header-main > img { width: 170px; height: 108px; object-fit: contain; flex-shrink: 0; }
+  .quote-company-main { flex: 1; min-width: 0; line-height: 1.35; }
+  .quote-company-main h1 { font-size: 13pt; margin-bottom: 2px; }
+  .quote-number-main { width: 175px; text-align: right; flex-shrink: 0; }
+  .quote-number-main h2 { font-size: 17pt; }
+  .quote-number-main p { font-size: 12pt; margin-top: 8px; }
   .quote-customer { padding: 16px 0; break-inside: avoid; }
+  .quote-customer-card { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; margin: 12px 0 16px; padding: 12px 16px; border: 1px solid var(--print-ink); border-radius: 8px; line-height: 1.55; }
+  .quote-customer-card strong { font-weight: 700; }
   .quote-print table { width: 100%; table-layout: fixed; border-collapse: collapse; }
   .quote-print th, .quote-print td { text-align: left; padding: 8px 5px; border-bottom: 1px solid var(--print-border); vertical-align: top; }
   .quote-print thead { display: table-header-group; }

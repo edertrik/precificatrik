@@ -49,7 +49,7 @@ function Lista() {
             {lista.map((o) => (
               <tr key={o.id}>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
-                <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
+                <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary hover:underline">{nome(o.clienteId)}</Link></td><td>{dataBR(o.data)}</td>
                 <td><Badge tone={o.status === "aprovado" ? "success" : o.status === "enviado" ? "primary" : o.status === "recusado" ? "danger" : "muted"}>{o.status}</Badge></td>
                 <td>{pagto(o) ? <Badge tone={pagto(o) === "Pago" ? "success" : pagto(o) === "Boleto" ? "primary" : "warning"}>{pagto(o) === "Pago" && o.dataPagamento ? `Pago ${dataBR(o.dataPagamento)}` : pagto(o)}</Badge> : <span className="text-muted-foreground">—</span>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>

@@ -75,3 +75,7 @@
 - [x] Aplicar nomes, sequência e valores da nova planilha sem excluir cadastros ou alterar aprovados.
 - [x] Aceitar a planilha original e exportar um modelo com quatro abas para futuras atualizações.
 - [x] Conferir atualização de preços, novos itens, ordem e persistência.
+
+# PDF e lista de orçamentos
+- [x] Formatar cabeçalho do PDF com logo, empresa, número/data e quadro do cliente em duas colunas.
+- [x] Abrir o orçamento para edição ao clicar no nome do cliente na lista.

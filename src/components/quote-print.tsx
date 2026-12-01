@@ -5,22 +5,41 @@ export function QuotePrint({ db, orc }: { db: DB; orc: Orcamento }) {
   const e = companyDetails(db.empresa);
   const customer = db.pessoas.find((p) => p.id === orc.clienteId);
   const name = (rows: { id: string; nome: string }[], id: string) => rows.find((r) => r.id === id)?.nome ?? "—";
+  const empresa = db.empresa;
+  const enderecoEmpresa = [empresa.logradouro, empresa.numero, empresa.complemento, empresa.bairro].filter(Boolean).join(", ");
+  const cidadeEmpresa = [empresa.cidade, empresa.uf].filter(Boolean).join(" - ");
+  const registrosEmpresa = e.registros.map((r) => r.replace("Inscrição estadual:", "IE:").replace("Inscrição municipal:", "IM:")).join(" · ");
+  const enderecoCliente = customer ? [customer.logradouro, customer.numero, customer.complemento].filter(Boolean).join(", ") : "";
+  const cidadeCliente = customer ? [customer.cidade, customer.uf].filter(Boolean).join(" - ") : "";
   return <article className="quote-print hidden print:block">
-    <header className="quote-print-header">
+    <header className="quote-print-header quote-print-header-main">
       {e.logo && <img src={e.logo} alt={`Logo de ${e.nome}`} />}
-      <div className="quote-company">
+      <div className="quote-company-main">
         <h1>{e.nome}</h1>
         {e.nomeFantasia && <p>{e.nomeFantasia}</p>}
-        {e.registros.map((r) => <p key={r}>{r}</p>)}
-        {e.endereco && <p>{e.endereco}</p>}
-        {e.contatos && <p>{e.contatos}</p>}
+        {enderecoEmpresa ? <p>{enderecoEmpresa}</p> : e.endereco && <p>{e.endereco}</p>}
+        {(empresa.cep || cidadeEmpresa) && <p>{[empresa.cep, cidadeEmpresa].filter(Boolean).join(" ")}</p>}
+        {registrosEmpresa && <p>{registrosEmpresa}</p>}
+        {empresa.telefone && <p>Fone: {empresa.telefone}</p>}
+        {(empresa.site || empresa.email) && <p>{[empresa.site, empresa.email].filter(Boolean).join(" ")}</p>}
       </div>
-      <div className="quote-number"><h2>Orçamento #{orc.numero}</h2><p>{dataBR(orc.data)}</p></div>
+      <div className="quote-number-main"><h2>Orçamento #{orc.numero}</h2><p>{dataBR(orc.data)}</p></div>
     </header>
-    {customer && <section className="quote-customer"><h2>Cliente</h2><strong>{customer.nome}</strong>
-      {customer.documento && <p>{customer.pf ? "CPF" : "CNPJ"}: {customer.documento}</p>}
-      {customer.endereco && <p>{customer.endereco}</p>}
-      <p>{[customer.contato, customer.telefone, customer.email].filter(Boolean).join(" · ")}</p>
+    {customer && <section className="quote-customer quote-customer-card">
+      <div>
+        <p><strong>{customer.pf ? "Nome" : "Razão Social"}:</strong> {customer.nome}</p>
+        {customer.documento && <p><strong>{customer.pf ? "CPF" : "CNPJ"}:</strong> {customer.documento}</p>}
+        {(enderecoCliente || customer.endereco) && <p><strong>End:</strong> {enderecoCliente || customer.endereco}</p>}
+        {customer.cep && <p><strong>CEP:</strong> {customer.cep}</p>}
+        {customer.telefone && <p><strong>Telefone:</strong> {customer.telefone}</p>}
+        {customer.email && <p><strong>E-mail:</strong> {customer.email}</p>}
+      </div>
+      <div>
+        {customer.nomeFantasia && <p><strong>Nome Fantasia:</strong> {customer.nomeFantasia}</p>}
+        {customer.bairro && <p><strong>Bairro:</strong> {customer.bairro}</p>}
+        {cidadeCliente && <p><strong>Cidade:</strong> {cidadeCliente}</p>}
+        {customer.contato && <p><strong>Contato:</strong> {customer.contato}</p>}
+      </div>
     </section>}
     {orc.descricao && <section className="quote-customer"><h2>Descrição do serviço</h2><p style={{ whiteSpace: "pre-line" }}>{orc.descricao}</p></section>}
     <table><thead><tr><th>Item</th><th>Qtd.</th><th>Descrição</th><th>Dimensões (m)</th><th>Unitário</th><th>Subtotal</th></tr></thead>
