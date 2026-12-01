@@ -39,21 +39,27 @@ export const gerarDescricao = createServerFn({ method: "POST" })
     }
   });
 
+async function hashChave(chave: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(chave));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export const compartilharOrcamento = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => z.object({ token: tokenSchema.optional(), snapshot: snapshotSchema }).parse(d))
+  .inputValidator((d: unknown) => z.object({ token: tokenSchema.optional(), chave: tokenSchema.optional(), snapshot: snapshotSchema }).parse(d))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if (data.token) {
-      const { data: ex } = await supabaseAdmin.from("quote_shares").select("decisao").eq("token", data.token).maybeSingle();
-      if (ex) {
-        if (!ex.decisao) await supabaseAdmin.from("quote_shares").update({ snapshot: data.snapshot }).eq("token", data.token);
-        return { token: data.token };
+    if (data.token && data.chave) {
+      const { data: ex } = await supabaseAdmin.from("quote_shares").select("decisao, edit_key_hash").eq("token", data.token).maybeSingle();
+      if (ex && ex.edit_key_hash && ex.edit_key_hash === (await hashChave(data.chave))) {
+        if (!ex.decisao) await supabaseAdmin.from("quote_shares").update({ snapshot: data.snapshot }).eq("token", data.token).is("decisao", null);
+        return { token: data.token, chave: data.chave };
       }
     }
     const token = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "");
-    const { error } = await supabaseAdmin.from("quote_shares").insert({ token, snapshot: data.snapshot });
+    const chave = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, "");
+    const { error } = await supabaseAdmin.from("quote_shares").insert({ token, snapshot: data.snapshot, edit_key_hash: await hashChave(chave) });
     if (error) throw new Error("Não foi possível gerar o link.");
-    return { token };
+    return { token, chave };
   });
 
 export const verOrcamento = createServerFn({ method: "POST" })

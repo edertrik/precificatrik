@@ -15,6 +15,13 @@
       "when": 1794261758436,
       "tag": "0001_quote_shares",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796132418799,
+      "tag": "0002_quote_shares_edit_key",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,7 @@ export type Database = {
           mensagem: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           contato: string
           created_at?: string
@@ -47,17 +48,20 @@ export type Database = {
           created_at: string
           decidido_em: string | null
           decisao: string | null
+          edit_key_hash: string | null
           nome_responsavel: string | null
-          snapshot: Json
+          snapshot: NonNullable<Json>
           token: string
         }
+        ComputedFields: never
         Insert: {
           comentario?: string | null
           created_at?: string
           decidido_em?: string | null
           decisao?: string | null
+          edit_key_hash?: string | null
           nome_responsavel?: string | null
-          snapshot: Json
+          snapshot: NonNullable<Json>
           token: string
         }
         Update: {
@@ -65,8 +69,9 @@ export type Database = {
           created_at?: string
           decidido_em?: string | null
           decisao?: string | null
+          edit_key_hash?: string | null
           nome_responsavel?: string | null
-          snapshot?: Json
+          snapshot?: NonNullable<Json>
           token?: string
         }
         Relationships: []

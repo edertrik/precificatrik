@@ -103,8 +103,8 @@ function Editor() {
         descricao: [nomeDe(db.produtos, l.produtoId), materiaisLinha(l).map((m) => nomeDe(db.materiais, m)).join(" + "), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(" · ") })),
     };
     try {
-      const r = await compartilhar({ data: { token: orc.linkToken, snapshot } });
-      const o = { ...orc, status: orc.status === "rascunho" ? ("enviado" as const) : orc.status, linkToken: r.token };
+      const r = await compartilhar({ data: { token: orc.linkToken, chave: orc.linkChave, snapshot } });
+      const o = { ...orc, status: orc.status === "rascunho" ? ("enviado" as const) : orc.status, linkToken: r.token, linkChave: r.chave };
       update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.id === o.id ? o : x)) }));
       setOrc(o);
       const url = `${window.location.origin}/aprovar/${r.token}`;

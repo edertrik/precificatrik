@@ -1,0 +1,1 @@
+ALTER TABLE public.quote_shares ADD COLUMN IF NOT EXISTS edit_key_hash text;

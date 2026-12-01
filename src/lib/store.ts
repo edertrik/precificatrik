@@ -93,6 +93,8 @@ export type Orcamento = {
   dataPagamento?: string;
   descricao?: string;
   linkToken?: string;
+  /** Chave secreta que permite atualizar o link publicado. */
+  linkChave?: string;
   pagamento?: { forma: FormaPagamento | ""; parcelas?: number; entrada: number };
   entrega?: { tipo: TipoEntrega | ""; valor: number };
   /** Valor cobrado pela criação de arte (layout). */
