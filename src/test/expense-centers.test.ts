@@ -30,7 +30,7 @@ describe("centros de despesas", () => {
     expect(saved().empresa.custoFixoMensal).toBe(0);
   });
   it("preserva o custo manual dos dados anteriores", () => {
-    update((d) => ({ ...d, contas: [fixa], empresa: { ...d.empresa, custoFixoMensal: 6000 } }));
+    update((d) => ({ ...d, contas: [fixa], empresa: { ...d.empresa, custoFixoAutomatico: false, custoFixoMensal: 6000 } }));
     expect(saved().empresa.custoFixoMensal).toBe(6000);
   });
   it("rateia custo fixo pelo faturamento previsto no preço", () => {

@@ -32,7 +32,12 @@ it("não altera margem configurada, despesas recorrentes nem preços", () => {
   expect(precoUnit(saved(), linha)).toBe(precoUnit(antes, linha));
 });
 it("inicia valores reais zerados sem inferir custos de parcelas", () => {
-  expect(novoCustoMensal(saved(), "2026-11").itens.map((i) => i.valor)).toEqual([0, 0]);
+  const d = saved();
+  const semRecorrencia: DB = { ...d, contas: [
+    { id: "f", descricao: "Conta antiga", fornecedorId: "", centro: "fixa", parcelas: [{ vencimento: "2026-11-10", valor: 6000, paga: true }] },
+    { id: "v", descricao: "Insumo", fornecedorId: "", centro: "variavel", valorMensal: 9000, parcelas: [] },
+  ] };
+  expect(novoCustoMensal(semRecorrencia, "2026-11").itens.map((i) => i.valor)).toEqual([0, 0]);
 });
 it("rejeita valores negativos e meses inválidos", () => {
   expect(() => salvarCustoMensal(saved(), { ...custo, impostos: -1 })).toThrow();

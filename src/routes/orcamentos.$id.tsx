@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { QuotePrintInterno } from "@/components/quote-print-interno";
-import { ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -44,7 +44,7 @@ function Editor() {
     const ex = db.orcamentos.find((o) => o.id === id);
     if (ex) setOrc(structuredClone(ex));
     else if (id === "novo") {
-      const numero = Math.max(0, ...db.orcamentos.map((o) => o.numero)) + 1;
+      const numero = proximoNumeroOrcamento(db);
       setOrc({ id: uid(), numero, clienteId: "", data: new Date().toISOString().slice(0, 10), status: "rascunho", linhas: [novaLinha()], pago: false });
     }
   }, [db, id, orc]);

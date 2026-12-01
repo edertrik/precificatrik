@@ -79,3 +79,6 @@
 # PDF e lista de orçamentos
 - [x] Formatar cabeçalho do PDF com logo, empresa, número/data e quadro do cliente em duas colunas.
 - [x] Abrir o orçamento para edição ao clicar no nome do cliente na lista.
+
+# Numeração dos orçamentos
+- [x] Numerar os orçamentos existentes e os próximos em sequência a partir de 2601, preservando seus dados e vínculos.

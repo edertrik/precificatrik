@@ -196,6 +196,8 @@ export type DB = {
   listaPlanilhaVersao?: number;
   listaExclusaoVersao?: number;
   vinculosVersao?: number;
+  /** Numeração única dos orçamentos antigos a partir de 2601. */
+  numeracaoOrcamentosVersao?: number;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -298,13 +300,17 @@ let state: DB | null = null;
 const listeners = new Set<() => void>();
 const serverSnap = seed();
 
+function inicializarDados(parsed: DB): DB {
+  const catalogo = parsed.listaPlanilhaVersao === 1 ? parsed : somenteLista(importarCatalogo(parsed));
+  const migrado = inicializarNumeracaoOrcamentos(aplicarVinculos(excluirForaDaLista(inicializarListaAtualizada(inicializarModeloDespesasFixas(aplicarCustosSimplificados({ ...catalogo, tema: normalizeTheme(parsed.tema) }))))));
+  return sincronizarCustos(migrado);
+}
+
 function load(): DB {
   if (state) return state;
   try {
     const raw = localStorage.getItem(KEY);
-    const parsed = raw ? (JSON.parse(raw) as DB) : seed();
-    const catalogo = parsed.listaPlanilhaVersao === 1 ? parsed : somenteLista(importarCatalogo(parsed));
-    state = sincronizarCustos(aplicarVinculos(excluirForaDaLista(inicializarListaAtualizada(inicializarModeloDespesasFixas(aplicarCustosSimplificados({ ...catalogo, tema: normalizeTheme(parsed.tema) }))))));
+    state = inicializarDados(raw ? (JSON.parse(raw) as DB) : seed());
     localStorage.setItem(KEY, JSON.stringify(state));
   } catch {
     state = seed();
@@ -327,7 +333,7 @@ export function useDB(): DB {
 }
 
 export function resetDemo() {
-  update(() => seed());
+  update(() => inicializarDados(seed()));
 }
 
 /* ---------- Regras de preço ---------- */
@@ -474,10 +480,27 @@ export function congelarOrcamento(db: DB, o: Orcamento): Orcamento {
   return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l, o.pagamento?.forma) } }) };
 }
 
+export const NUMERO_INICIAL_ORCAMENTO = 2601;
+
+/** Renumera uma única vez os orçamentos existentes, mantendo sua ordem e todos os demais dados. */
+export function inicializarNumeracaoOrcamentos(db: DB): DB {
+  if (db.numeracaoOrcamentosVersao === 1) return db;
+  return {
+    ...db,
+    numeracaoOrcamentosVersao: 1,
+    orcamentos: db.orcamentos.map((o, i) => ({ ...o, numero: NUMERO_INICIAL_ORCAMENTO + i })),
+  };
+}
+
+/** Próximo número sequencial, sem alterar os orçamentos já existentes. */
+export function proximoNumeroOrcamento(db: DB): number {
+  return Math.max(NUMERO_INICIAL_ORCAMENTO - 1, ...db.orcamentos.map((o) => o.numero)) + 1;
+}
+
 /** Nova revisão editável: preserva o orçamento original e recalcula pelos cadastros atuais. */
 export function revisarOrcamento(db: DB, o: Orcamento): Orcamento {
   const { decisao: _d, linkToken: _t, ...base } = o;
-  return { ...base, id: uid(), numero: Math.max(0, ...db.orcamentos.map((x) => x.numero)) + 1, status: "rascunho", pago: false,
+  return { ...base, id: uid(), numero: proximoNumeroOrcamento(db), status: "rascunho", pago: false,
     linhas: o.linhas.map(({ congelado: _c, ...l }) => ({ ...l, id: uid() })) };
 }
 
