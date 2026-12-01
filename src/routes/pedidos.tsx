@@ -51,7 +51,7 @@ function Pedidos() {
               <tr key={o.id}>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
                 <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
-                <td>{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone="warning">A receber</Badge>}</td>
+                <td className="space-x-1">{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone="warning">A receber</Badge>}{o.avisadoEm && <Badge tone="primary">Aguardando retirada</Badge>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
                 <td className="text-right">{!o.pago && <button className="btn btn-primary py-1 text-xs" onClick={() => confirmar(o.id)}>Confirmar pagamento</button>}</td>
               </tr>
