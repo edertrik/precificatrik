@@ -8,7 +8,7 @@ import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit
 import { NovoClienteModal } from "@/components/cliente-form";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
-import { dataValida, desfazerPagamento, deslocarMes, editarConta, mesValido, pagarFatura, receitasDoMes, receberPedido, resumoDespesasDoMes, type Fatura } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, mesValido, pagarFatura, receitasDoMes, receberPedido, resumoDespesasDoMes, type Fatura } from "@/lib/financeiro";
 import { camposBuscaPessoa, brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
@@ -38,6 +38,7 @@ function Financeiro() {
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "";
   const contas = db.contas.filter((c) => match(q, c.descricao, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === c.fornecedorId))));
   const { faturas, pagamentos, total, pago: quitado, aberto } = resumoDespesasDoMes(contas, mes);
+  const fixasSemVencimento = contas.filter((c) => c.centro === "fixa" && !c.recorrencia && !c.parcelas.length);
   const receitasMes = receitasDoMes(db.orcamentos, mes).filter((o) => match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId))));
   const receitas = q.trim()
     ? db.orcamentos.filter((o) => o.status === "aprovado" && match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId)))).sort((a, b) => (b.dataPagamento ?? b.data).localeCompare(a.dataPagamento ?? a.data))
@@ -118,8 +119,8 @@ function Financeiro() {
             </div></td></tr>; })}
           {!faturas.length && <tr><td colSpan={6} className="text-muted-foreground">Nenhuma conta neste mês.</td></tr>}
         </tbody></table></div>
-        {contas.some((c) => c.centro === "fixa" && !c.recorrencia && !c.parcelas.length) && <section className="mt-6"><h3 className="mb-2 font-semibold">Fixas sem vencimento definido</h3>
-          {contas.filter((c) => c.centro === "fixa" && !c.recorrencia && !c.parcelas.length).map((c) => <div key={c.id} className="flex items-center justify-between gap-3 border-b py-2"><div className="flex min-w-0 items-center gap-2"><Repeat size={16} className="text-primary" /><span className="break-words">{c.descricao}</span><span className="text-sm text-muted-foreground">{brl(c.valorMensal ?? 0)}/mês</span></div><Button size="sm" variant="outline" onClick={() => editar(c)}>Definir vencimento</Button></div>)}
+        {fixasSemVencimento.length > 0 && <section className="mt-6"><h3 className="mb-2 font-semibold">Fixas sem vencimento definido</h3>
+          {fixasSemVencimento.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 border-b py-2"><div className="flex min-w-0 items-center gap-2"><Repeat size={16} className="text-primary" /><span className="break-words">{c.descricao}</span><span className="text-sm text-muted-foreground">{brl(c.valorMensal ?? 0)}/mês</span></div><div className="flex shrink-0 items-center gap-1"><Button size="sm" variant="outline" onClick={() => editar(c)}>Definir vencimento</Button><Button size="sm" variant="ghost" aria-label={`Excluir ${c.descricao}`} title="Excluir esta conta que não existe mais" onClick={() => { if (confirm(`Excluir a despesa fixa “${c.descricao}”?`)) update((d) => excluirConta(d, c.id)); }}><Trash2 size={14} />Excluir</Button></div></div>)}
         </section>}
       </TabsContent>
       <TabsContent value="receitas">

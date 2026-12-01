@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { despesasFixasMensais, gerarParcelasEmDatas, seed, type ContaPagar } from "@/lib/store";
-import { dataValida, desfazerPagamento, deslocarMes, editarConta, faturasDoMes, pagarFatura, pagamentosDoMes, receitasDoMes, receberPedido, resumoDespesasDoMes, vencimentoMensal } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, faturasDoMes, pagarFatura, pagamentosDoMes, receitasDoMes, receberPedido, resumoDespesasDoMes, vencimentoMensal } from "@/lib/financeiro";
 
 const conta: ContaPagar = { id: "agua", descricao: "Água", fornecedorId: "", centro: "fixa", valorMensal: 150, parcelas: [], recorrencia: { inicio: "2026-11-14", dia: 14 } };
 const fatura = (contas: ContaPagar[], mes: string) => {
@@ -118,6 +118,16 @@ describe("financeiro mensal", () => {
     expect(() => pagarFatura(db, fatura(db.contas, "2026-11"), "")).toThrow();
     expect(() => pagarFatura(db, fatura(db.contas, "2026-11"), "2026-02-30")).toThrow();
     expect(dataValida("2026-13-01")).toBe(false);
+  });
+  it("exclui uma fixa sem vencimento que não existe mais e tira seu valor do custo fixo", () => {
+    const { recorrencia: _recorrencia, ...semVencimento } = conta;
+    const antiga = { ...semVencimento, id: "marketing", descricao: "Marketing antigo", valorMensal: 100 };
+    const db = { ...seed(), contas: [antiga, conta] };
+    expect(despesasFixasMensais(db)).toBe(250);
+    const excluida = excluirConta(db, antiga.id);
+    expect(excluida.contas.map((c) => c.id)).toEqual([conta.id]);
+    expect(despesasFixasMensais(excluida)).toBe(150);
+    expect(excluirConta(excluida, "inexistente").contas).toEqual(excluida.contas);
   });
   it("recebimentos aparecem no mês pago sem alterar o valor ou outros pedidos", () => {
     const db = seed();

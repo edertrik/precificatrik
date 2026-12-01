@@ -85,6 +85,10 @@ export function desfazerPagamento(db: DB, fatura: Fatura): DB {
     return { ...resto, paga: false };
   }) }) };
 }
+/** Remove uma conta que não existe mais. Sem parcelas pagas, nenhum histórico é perdido. */
+export function excluirConta(db: DB, id: string): DB {
+  return { ...db, contas: db.contas.filter((c) => c.id !== id) };
+}
 export function receitasDoMes(orcamentos: Orcamento[], mes: string): Orcamento[] {
   return orcamentos.filter((o) => o.status === "aprovado" && (o.pago ? o.dataPagamento || o.data : o.data).slice(0, 7) === mes);
 }
