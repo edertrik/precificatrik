@@ -210,7 +210,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 const hoje = () => new Date().toISOString().slice(0, 10);
 const addDias = (d: number) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
 
-export function seed(): DB {
+export function seed(dataBase: string = hoje()): DB {
   const P = (id: string, nome: string, icone: string): Produto => ({ id, nome, icone });
   const produtos = [
     P("adesivo", "Adesivo", "Sticker"),
@@ -277,7 +277,7 @@ export function seed(): DB {
     { id: "o2", numero: 2, clienteId: "c2", data: addDias(-3), status: "aprovado", pago: false, linhas: [
       { id: uid(), quant: 100, produtoId: "etiqueta", materialId: "vbb", processoId: "eco", acabamentoIds: ["cplotter"], altura: 0.05, largura: 0.05 },
     ] },
-    { id: "o3", numero: 3, clienteId: "c1", data: hoje(), status: "enviado", pago: false, linhas: [
+    { id: "o3", numero: 3, clienteId: "c1", data: dataBase, status: "enviado", pago: false, linhas: [
       { id: uid(), quant: 2, produtoId: "placa", materialId: "vf", processoId: "eco", acabamentoIds: ["lamf"], altura: 0.6, largura: 0.9 },
     ] },
   ];
@@ -304,7 +304,8 @@ export function seed(): DB {
 const KEY = "grafica-db-v1";
 let state: DB | null = null;
 const listeners = new Set<() => void>();
-const serverSnap = seed();
+// Fixed date: server workers report 1970 at module load, which broke hydration and the buttons.
+const serverSnap = seed("2026-01-01");
 
 function inicializarDados(parsed: DB): DB {
   const catalogo = parsed.listaPlanilhaVersao === 1 ? parsed : somenteLista(importarCatalogo(parsed));
