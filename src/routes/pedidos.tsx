@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Badge, PageHeader, Search, match } from "@/components/kit";
 import { Th, useOrdem } from "@/components/ordenar";
+import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
 import { receberPedido } from "@/lib/financeiro";
 import { brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
 
@@ -25,10 +26,10 @@ function Pedidos() {
   const [q, setQ] = useState("");
   const [f, setF] = useState("abertos");
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "—";
-  const ord = useOrdem<"numero" | "cliente" | "data" | "situacao" | "valor">("data");
+  const ord = useOrdem<"numero" | "cliente" | "data" | "situacao" | "etapa" | "valor">("data");
   const lista = ord.ordenar(
     db.orcamentos.filter((o) => o.status === "aprovado" && (f === "todos" || (f === "pagos" ? o.pago : !o.pago)) && match(q, o.numero, nome(o.clienteId))),
-    (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "situacao" ? (o.pago ? 1 : 0) : totalOrc(db, o)),
+    (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "etapa" ? etapaAtual(o) : k === "situacao" ? (o.pago ? 1 : 0) : totalOrc(db, o)),
   );
   const confirmar = (id: string) => {
     const hoje = new Date();
@@ -45,18 +46,18 @@ function Pedidos() {
           <select className="field w-auto" value={f} onChange={(e) => setF(e.target.value)}><option value="abertos">A receber</option><option value="pagos">Pagos</option><option value="todos">Todos</option></select>
         </div>
         <table className="tbl">
-          <thead><tr><Th k="numero" o={ord}>Pedido</Th><Th k="cliente" o={ord}>Cliente</Th><Th k="data" o={ord}>Aprovado em</Th><Th k="situacao" o={ord}>Situação</Th><Th k="valor" o={ord} right>Valor</Th><th /></tr></thead>
+          <thead><tr><Th k="numero" o={ord}>Pedido</Th><Th k="cliente" o={ord}>Cliente</Th><Th k="data" o={ord}>Aprovado em</Th><Th k="etapa" o={ord}>Andamento</Th><Th k="situacao" o={ord}>Pagamento</Th><Th k="valor" o={ord} right>Valor</Th><th /></tr></thead>
           <tbody>
             {lista.map((o) => (
               <tr key={o.id}>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
                 <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
-                <td className="space-x-1">{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone="warning">A receber</Badge>}{o.avisadoEm && <Badge tone="primary">Aguardando retirada</Badge>}</td>
+                <td><EtapasPedido o={o} /></td><td>{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone="warning">A receber</Badge>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
                 <td className="text-right">{!o.pago && <button className="btn btn-primary py-1 text-xs" onClick={() => confirmar(o.id)}>Confirmar pagamento</button>}</td>
               </tr>
             ))}
-            {!lista.length && <tr><td colSpan={6} className="text-center text-muted-foreground">Nenhum pedido.</td></tr>}
+            {!lista.length && <tr><td colSpan={7} className="text-center text-muted-foreground">Nenhum pedido.</td></tr>}
           </tbody>
         </table>
       </div>

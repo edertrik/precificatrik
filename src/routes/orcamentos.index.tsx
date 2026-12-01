@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Badge, PageHeader, Search, match } from "@/components/kit";
 import { Th, useOrdem } from "@/components/ordenar";
+import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
 import { brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/")({
@@ -29,7 +30,7 @@ function Lista() {
     o.status !== "aprovado" ? "" : o.pago ? "Pago" : o.pagamento?.forma?.startsWith("Boleto") ? "Boleto" : "Em aberto";
   const lista = ord.ordenar(
     db.orcamentos.filter((o) => (st === "todos" || o.status === st) && match(q, o.numero, nome(o.clienteId))),
-    (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "status" ? o.status : k === "pagamento" ? pagto(o) : totalOrc(db, o)),
+    (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "status" ? etapaAtual(o) : k === "pagamento" ? pagto(o) : totalOrc(db, o)),
   );
   return (
     <div>
@@ -50,7 +51,7 @@ function Lista() {
               <tr key={o.id}>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary hover:underline">{nome(o.clienteId)}</Link></td><td>{dataBR(o.data)}</td>
-                <td><Badge tone={o.status === "aprovado" ? "success" : o.status === "enviado" ? "primary" : o.status === "recusado" ? "danger" : "muted"}>{o.status}</Badge></td>
+                <td><EtapasPedido o={o} /></td>
                 <td>{pagto(o) ? <Badge tone={pagto(o) === "Pago" ? "success" : pagto(o) === "Boleto" ? "primary" : "warning"}>{pagto(o) === "Pago" && o.dataPagamento ? `Pago ${dataBR(o.dataPagamento)}` : pagto(o)}</Badge> : <span className="text-muted-foreground">—</span>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
                 <td className="text-right"><button className="btn btn-danger px-2" aria-label="Excluir" onClick={() => confirm("Excluir orçamento?") && update((d) => ({ ...d, orcamentos: d.orcamentos.filter((x) => x.id !== o.id) }))}><Trash2 size={14} /></button></td>
