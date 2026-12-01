@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Plus, Trash2, ListRestart, Pencil, ArrowDownLeft, ArrowUpRight, Repeat, Receipt, CalendarDays, CheckCircle2, Clock } from "lucide-react";
+import { Plus, Trash2, ListRestart, Pencil, ArrowDownLeft, ArrowUpRight, Repeat, Receipt, CalendarDays, CheckCircle2, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -8,7 +8,7 @@ import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit
 import { NovoClienteModal } from "@/components/cliente-form";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
-import { dataValida, desfazerPagamento, faturasDoMes, mesValido, pagarFatura, receitasDoMes, receberPedido, type Fatura } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, faturasDoMes, mesValido, pagarFatura, receitasDoMes, receberPedido, type Fatura } from "@/lib/financeiro";
 import { brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
@@ -74,7 +74,11 @@ function Financeiro() {
   };
   return <div>
     <PageHeader title="Financeiro" sub="Contas e recebimentos do mês">
-      <Field label="Mês de referência"><input className="field" type="month" value={mes} onChange={(e) => { if (mesValido(e.target.value)) setMes(e.target.value); }} /></Field>
+      <div className="flex items-end gap-1">
+        <Button variant="outline" size="icon" aria-label="Mês anterior" title="Mês anterior" onClick={() => setMes(deslocarMes(mes, -1))}><ChevronLeft size={16} /></Button>
+        <Field label="Mês de referência"><input className="field" type="month" value={mes} onChange={(e) => { if (mesValido(e.target.value)) setMes(e.target.value); }} /></Field>
+        <Button variant="outline" size="icon" aria-label="Próximo mês" title="Próximo mês" onClick={() => setMes(deslocarMes(mes, 1))}><ChevronRight size={16} /></Button>
+      </div>
       <Search value={q} onChange={setQ} />
     </PageHeader>
     <Tabs defaultValue="despesas">
@@ -162,6 +166,8 @@ function Calendario({ mes, hoje, faturas, receitas, total, nome }: { mes: string
   faturas.forEach((f, i) => add(f.parcela.vencimento, { id: `f${i}`, tipo: "pagar", titulo: f.conta.descricao, valor: f.parcela.valor, feito: f.parcela.paga, atrasado: !f.parcela.paga && f.parcela.vencimento < hoje }));
   receitas.forEach((o) => { const d = (o.pago ? o.dataPagamento : o.data) ?? o.data; add(d.slice(0, 10), { id: o.id, tipo: "receber", titulo: `#${o.numero} ${nome(o.clienteId)}`, valor: total(o), feito: !!o.pago, atrasado: false }); });
   const celulas = [...Array(inicio).fill(null), ...Array.from({ length: dias }, (_, i) => i + 1)];
+  const pago = faturas.filter((f) => f.parcela.paga).reduce((s, f) => s + f.parcela.valor, 0);
+  const recebido = receitas.filter((o) => o.pago).reduce((s, o) => s + total(o), 0);
   return <div>
     <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
       <span className="flex items-center gap-1"><ArrowUpRight size={14} className="text-destructive" />A pagar</span>
@@ -183,6 +189,10 @@ function Calendario({ mes, hoje, faturas, receitas, total, nome }: { mes: string
           </div>)}
         </div>;
       })}
+    </div>
+    <div className="mt-4 grid gap-4 border-t pt-4 sm:grid-cols-2" aria-label="Resumo do mês">
+      <div><p className="text-sm text-muted-foreground">Total pago no mês</p><p className="text-2xl font-semibold text-success">{brl(pago)}</p></div>
+      <div><p className="text-sm text-muted-foreground">Total recebido no mês</p><p className="text-2xl font-semibold text-success">{brl(recebido)}</p></div>
     </div>
   </div>;
 }

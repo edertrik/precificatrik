@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { despesasFixasMensais, gerarParcelasEmDatas, seed, type ContaPagar } from "@/lib/store";
-import { dataValida, desfazerPagamento, faturasDoMes, pagarFatura, receitasDoMes, receberPedido, vencimentoMensal } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, faturasDoMes, pagarFatura, receitasDoMes, receberPedido, vencimentoMensal } from "@/lib/financeiro";
 
 const conta: ContaPagar = { id: "agua", descricao: "Água", fornecedorId: "", centro: "fixa", valorMensal: 150, parcelas: [], recorrencia: { inicio: "2026-11-14", dia: 14 } };
 const fatura = (contas: ContaPagar[], mes: string) => {
@@ -9,6 +9,13 @@ const fatura = (contas: ContaPagar[], mes: string) => {
   return f;
 };
 describe("financeiro mensal", () => {
+  it("avança e volta meses com as setas, virando o ano", () => {
+    expect(deslocarMes("2026-12", 1)).toBe("2027-01");
+    expect(deslocarMes("2026-12", -1)).toBe("2026-11");
+    expect(deslocarMes("2026-01", -1)).toBe("2025-12");
+    expect(deslocarMes("2026-12", 0)).toBe("2026-12");
+    expect(deslocarMes("inválido", 1)).toBe("inválido");
+  });
   it("cria cada parcela variável na data escolhida, sem intervalo automático", () => {
     const parcelas = gerarParcelasEmDatas(100, ["2026-12-03", "2026-12-19", "2027-02-07"]);
     expect(parcelas.map((p) => p.vencimento)).toEqual(["2026-12-03", "2026-12-19", "2027-02-07"]);

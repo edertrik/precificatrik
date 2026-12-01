@@ -2,6 +2,13 @@ import type { ContaPagar, DB, Orcamento, Parcela } from "./store";
 
 export type Fatura = { conta: ContaPagar; parcela: Parcela; indice: number | null };
 export const mesValido = (mes: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(mes);
+/** Avança ou volta meses em "AAAA-MM", virando o ano quando necessário. */
+export function deslocarMes(mes: string, delta: number): string {
+  if (!mesValido(mes)) return mes;
+  const [ano, numeroMes] = mes.split("-").map(Number);
+  const d = new Date(Date.UTC(ano ?? 0, (numeroMes ?? 1) - 1 + delta, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
 export function dataValida(data: string): boolean {
   const d = new Date(`${data}T12:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(data) && Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === data;
