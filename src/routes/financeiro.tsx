@@ -8,7 +8,7 @@ import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit
 import { NovoClienteModal } from "@/components/cliente-form";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
-import { dataValida, desfazerPagamento, deslocarMes, editarConta, faturasDoMes, mesValido, pagarFatura, receitasDoMes, receberPedido, type Fatura } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, editarConta, mesValido, pagarFatura, receitasDoMes, receberPedido, resumoDespesasDoMes, type Fatura } from "@/lib/financeiro";
 import { brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
@@ -37,13 +37,11 @@ function Financeiro() {
   const [dataPagamento, setDataPagamento] = useState(hoje);
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "";
   const contas = db.contas.filter((c) => match(q, c.descricao, nome(c.fornecedorId)));
-  const faturas = faturasDoMes(contas, mes);
-  const receitasMes = receitasDoMes(db.orcamentos, mes);
+  const { faturas, pagamentos, total, pago: quitado, aberto } = resumoDespesasDoMes(contas, mes);
+  const receitasMes = receitasDoMes(db.orcamentos, mes).filter((o) => match(q, o.numero, nome(o.clienteId)));
   const receitas = q.trim()
     ? db.orcamentos.filter((o) => o.status === "aprovado" && match(q, o.numero, nome(o.clienteId))).sort((a, b) => (b.dataPagamento ?? b.data).localeCompare(a.dataPagamento ?? a.data))
     : receitasMes;
-  const total = faturas.reduce((s, f) => s + f.parcela.valor, 0);
-  const quitado = faturas.filter((f) => f.parcela.paga).reduce((s, f) => s + f.parcela.valor, 0);
   const abrirNova = (centro: CentroDespesa) => { setEditarId(null); setForm(novoForm(centro)); setNova(true); };
   const editar = (c: ContaPagar) => {
     setEditarId(c.id);
@@ -91,9 +89,9 @@ function Financeiro() {
       <TabsList className="mb-6"><TabsTrigger value="despesas"><ArrowUpRight size={16} className="mr-2" />Despesas</TabsTrigger><TabsTrigger value="receitas"><ArrowDownLeft size={16} className="mr-2" />Receitas</TabsTrigger><TabsTrigger value="calendario"><CalendarDays size={16} className="mr-2" />Calendário</TabsTrigger></TabsList>
       <TabsContent value="despesas">
         <section className="mb-6 grid grid-cols-1 gap-4 border-b pb-6 sm:grid-cols-3" aria-label="Resumo das despesas">
-          <div><p className="text-sm text-muted-foreground">Despesas do mês</p><p className="text-2xl font-semibold">{brl(total)}</p></div>
-          <div><p className="text-sm text-muted-foreground">Pagas</p><p className="text-2xl font-semibold text-success">{brl(quitado)}</p></div>
-          <div><p className="text-sm text-muted-foreground">Em aberto</p><p className="text-2xl font-semibold text-destructive">{brl(total - quitado)}</p></div>
+          <div><p className="text-sm text-muted-foreground">Vencimentos do mês</p><p className="text-2xl font-semibold">{brl(total)}</p></div>
+          <div><p className="text-sm text-muted-foreground">Total pago no mês</p><p className="text-2xl font-semibold text-success">{brl(quitado)}</p></div>
+          <div><p className="text-sm text-muted-foreground">Em aberto por vencimento</p><p className="text-2xl font-semibold text-destructive">{brl(aberto)}</p></div>
         </section>
         <div className="mb-6 flex flex-wrap justify-end gap-2"><Button variant="outline" title="Comissão, embalagem, inadimplência… Materiais ficam de fora: já são cobrados em cada item." onClick={() => {
           if (!confirm(`Importar ${DESPESAS_VARIAVEIS_TRIK.length} despesas variáveis da planilha? Elas entram no preço dos itens (orçamentos aprovados não mudam).`)) return;
@@ -125,14 +123,14 @@ function Financeiro() {
         </section>}
       </TabsContent>
       <TabsContent value="receitas">
-        <div className="mb-6 grid gap-4 border-b pb-6 sm:grid-cols-2"><div><p className="text-sm text-muted-foreground">Recebido no mês</p><p className="text-2xl font-semibold text-success">{brl(receitas.filter((o) => o.pago).reduce((s, o) => s + totalOrc(db, o), 0))}</p></div><div><p className="text-sm text-muted-foreground">Pedidos do mês em aberto</p><p className="text-2xl font-semibold">{brl(receitas.filter((o) => !o.pago).reduce((s, o) => s + totalOrc(db, o), 0))}</p></div></div>
+        <div className="mb-6 grid gap-4 border-b pb-6 sm:grid-cols-2"><div><p className="text-sm text-muted-foreground">Recebido no mês</p><p className="text-2xl font-semibold text-success">{brl(receitasMes.filter((o) => o.pago).reduce((s, o) => s + totalOrc(db, o), 0))}</p></div><div><p className="text-sm text-muted-foreground">Pedidos do mês em aberto</p><p className="text-2xl font-semibold">{brl(receitasMes.filter((o) => !o.pago).reduce((s, o) => s + totalOrc(db, o), 0))}</p></div></div>
         <h2 className="mb-4 text-lg font-semibold">{q.trim() ? `Todos os pedidos encontrados para “${q}”` : "Pedidos e recebimentos"}</h2>
         <div className="overflow-x-auto"><table className="tbl"><thead><tr><th>Pedido / cliente</th><th>Data</th><th>Valor</th><th>Situação</th><th /></tr></thead><tbody>
           {receitas.map((o) => <tr key={o.id}><td>#{o.numero} · {nome(o.clienteId)}</td><td>{dataBR(o.pago ? o.dataPagamento : o.data)}{o.pago && <div className="text-xs text-muted-foreground">Baixa registrada</div>}</td><td>{brl(totalOrc(db, o))}</td><td><Badge tone={o.pago ? "success" : "warning"}>{o.pago ? "Recebido" : "Em aberto"}</Badge></td><td>{!o.pago && <Button variant="outline" onClick={() => { setDataPagamento(hoje); setPagamento({ pedidoId: o.id }); }}>Receber</Button>}</td></tr>)}
           {!receitas.length && <tr><td colSpan={5} className="text-muted-foreground">{q.trim() ? "Nenhum pedido encontrado." : "Nenhuma receita neste mês."}</td></tr>}
         </tbody></table></div>
       </TabsContent>
-      <TabsContent value="calendario"><Calendario mes={mes} hoje={hoje} faturas={faturas} receitas={receitasMes.filter((o) => match(q, o.numero, nome(o.clienteId)))} total={(o) => totalOrc(db, o)} nome={nome} /></TabsContent>
+      <TabsContent value="calendario"><Calendario mes={mes} hoje={hoje} faturas={faturas.filter((f) => !f.parcela.paga)} pagamentos={pagamentos} pago={quitado} receitas={receitasMes} total={(o) => totalOrc(db, o)} nome={nome} /></TabsContent>
     </Tabs>
     <Modal open={nova && !novoFornecedor} onClose={() => setNova(false)} title={editarId ? `Editar despesa ${form.centro === "fixa" ? "fixa" : "variável"}` : "Nova despesa"}>
       <div className="grid grid-cols-2 gap-3">
@@ -164,16 +162,16 @@ function Financeiro() {
 }
 
 type Evento = { id: string; tipo: "pagar" | "receber"; titulo: string; valor: number; feito: boolean; atrasado: boolean };
-function Calendario({ mes, hoje, faturas, receitas, total, nome }: { mes: string; hoje: string; faturas: Fatura[]; receitas: ReturnType<typeof receitasDoMes>; total: (o: ReturnType<typeof receitasDoMes>[number]) => number; nome: (id: string) => string }) {
+function Calendario({ mes, hoje, faturas, pagamentos, pago, receitas, total, nome }: { mes: string; hoje: string; faturas: Fatura[]; pagamentos: Fatura[]; pago: number; receitas: ReturnType<typeof receitasDoMes>; total: (o: ReturnType<typeof receitasDoMes>[number]) => number; nome: (id: string) => string }) {
   const [ano, m] = mes.split("-").map(Number);
   const dias = new Date(Date.UTC(ano ?? 0, m ?? 0, 0)).getUTCDate();
   const inicio = new Date(Date.UTC(ano ?? 0, (m ?? 1) - 1, 1)).getUTCDay();
   const porDia = new Map<string, Evento[]>();
   const add = (data: string, e: Evento) => porDia.set(data, [...(porDia.get(data) ?? []), e]);
   faturas.forEach((f, i) => add(f.parcela.vencimento, { id: `f${i}`, tipo: "pagar", titulo: f.conta.descricao, valor: f.parcela.valor, feito: f.parcela.paga, atrasado: !f.parcela.paga && f.parcela.vencimento < hoje }));
-  receitas.forEach((o) => { const d = (o.pago ? o.dataPagamento : o.data) ?? o.data; add(d.slice(0, 10), { id: o.id, tipo: "receber", titulo: `#${o.numero} ${nome(o.clienteId)}`, valor: total(o), feito: !!o.pago, atrasado: false }); });
+  pagamentos.forEach((f, i) => add((f.parcela.dataPagamento || f.parcela.vencimento).slice(0, 10), { id: `p${i}`, tipo: "pagar", titulo: f.conta.descricao, valor: f.parcela.valor, feito: true, atrasado: false }));
+  receitas.forEach((o) => { const d = (o.pago ? o.dataPagamento || o.data : o.data); add(d.slice(0, 10), { id: o.id, tipo: "receber", titulo: `#${o.numero} ${nome(o.clienteId)}`, valor: total(o), feito: !!o.pago, atrasado: false }); });
   const celulas = [...Array(inicio).fill(null), ...Array.from({ length: dias }, (_, i) => i + 1)];
-  const pago = faturas.filter((f) => f.parcela.paga).reduce((s, f) => s + f.parcela.valor, 0);
   const recebido = receitas.filter((o) => o.pago).reduce((s, o) => s + total(o), 0);
   return <div>
     <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { despesasFixasMensais, gerarParcelasEmDatas, seed, type ContaPagar } from "@/lib/store";
-import { dataValida, desfazerPagamento, deslocarMes, editarConta, faturasDoMes, pagarFatura, receitasDoMes, receberPedido, vencimentoMensal } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, editarConta, faturasDoMes, pagarFatura, pagamentosDoMes, receitasDoMes, receberPedido, resumoDespesasDoMes, vencimentoMensal } from "@/lib/financeiro";
 
 const conta: ContaPagar = { id: "agua", descricao: "Água", fornecedorId: "", centro: "fixa", valorMensal: 150, parcelas: [], recorrencia: { inicio: "2026-11-14", dia: 14 } };
 const fatura = (contas: ContaPagar[], mes: string) => {
@@ -9,6 +9,32 @@ const fatura = (contas: ContaPagar[], mes: string) => {
   return f;
 };
 describe("financeiro mensal", () => {
+  it("soma fixas e variáveis no mês pago, mesmo com vencimentos em outros meses", () => {
+    let db = { ...seed(), contas: [conta, { ...conta, id: "material", centro: "variavel" as const, parcelas: [{ vencimento: "2027-01-08", valor: 200.35, paga: false }] }] };
+    db = pagarFatura(db, fatura([conta], "2026-11"), "2026-12-01");
+    db = pagarFatura(db, fatura(db.contas.filter((c) => c.id === "material"), "2027-01"), "2026-12-02");
+    expect(resumoDespesasDoMes(db.contas, "2026-12").pago).toBe(350.35);
+    expect(resumoDespesasDoMes(db.contas, "2026-12").aberto).toBe(150);
+    expect(resumoDespesasDoMes(db.contas, "2026-11").pago).toBe(0);
+    expect(resumoDespesasDoMes(db.contas, "2027-01").pago).toBe(0);
+    expect(pagamentosDoMes(db.contas, "2026-12").map((f) => f.parcela.dataPagamento)).toEqual(["2026-12-01", "2026-12-02"]);
+    const desfeito = desfazerPagamento(db, fatura(db.contas.filter((c) => c.id === "material"), "2027-01"));
+    expect(resumoDespesasDoMes(desfeito.contas, "2026-12").pago).toBe(150);
+  });
+  it("mantém pagamentos antigos sem data e exclui parcelas abertas do total pago", () => {
+    const antiga = { ...conta, parcelas: [{ vencimento: "2026-11-14", valor: 150, paga: true }, { vencimento: "2026-11-20", valor: 50, paga: false }] };
+    expect(resumoDespesasDoMes([antiga], "2026-11").pago).toBe(150);
+    expect(resumoDespesasDoMes([antiga], "2026-11").aberto).toBe(50);
+    expect(pagamentosDoMes([antiga], "inválido")).toEqual([]);
+  });
+  it("mantém receitas antigas sem data de baixa no mês do pedido", () => {
+    const pedido = seed().orcamentos[0];
+    if (!pedido) throw new Error("Pedido ausente");
+    const { dataPagamento: _data, ...antigo } = pedido;
+    const recebido = { ...antigo, status: "aprovado" as const, pago: true, data: "2026-12-01" };
+    expect(receitasDoMes([recebido], "2026-12")).toEqual([recebido]);
+    expect(receitasDoMes([recebido], "2026-11")).toEqual([]);
+  });
   it("edita descrição, valor e datas de uma conta variável", () => {
     const variavel = { ...conta, centro: "variavel" as const, parcelas: gerarParcelasEmDatas(300, ["2026-12-03", "2026-12-19", "2027-02-07"]) };
     const editada = editarConta(variavel, { descricao: "Material atualizado", fornecedorId: "fornecedor", total: 450, primeiro: "", vencimentos: ["2026-12-05", "2027-01-08", "2027-02-10"] });

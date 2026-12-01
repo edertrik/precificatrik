@@ -56,6 +56,19 @@ export function faturasDoMes(contas: ContaPagar[], mes: string): Fatura[] {
     return [{ conta, indice: null, parcela: { vencimento: vencimentoMensal(mes, recorrencia.dia), valor: conta.valorMensal ?? 0, paga: false } }];
   }).sort((a, b) => a.parcela.vencimento.localeCompare(b.parcela.vencimento));
 }
+/** Caixa por data de pagamento; registros antigos sem data usam o vencimento. */
+export function pagamentosDoMes(contas: ContaPagar[], mes: string): Fatura[] {
+  if (!mesValido(mes)) return [];
+  return contas.flatMap((conta) => conta.parcelas.flatMap((parcela, indice) =>
+    parcela.paga && (parcela.dataPagamento || parcela.vencimento).slice(0, 7) === mes
+      ? [{ conta, parcela, indice }] : []));
+}
+export function resumoDespesasDoMes(contas: ContaPagar[], mes: string) {
+  const faturas = faturasDoMes(contas, mes);
+  const pagamentos = pagamentosDoMes(contas, mes);
+  const somar = (lista: Fatura[]) => Math.round(lista.reduce((s, f) => s + f.parcela.valor, 0) * 100) / 100;
+  return { faturas, pagamentos, total: somar(faturas), pago: somar(pagamentos), aberto: somar(faturas.filter((f) => !f.parcela.paga)) };
+}
 export function pagarFatura(db: DB, fatura: Fatura, data: string): DB {
   if (!dataValida(data)) throw new Error("Informe uma data de pagamento válida");
   return { ...db, contas: db.contas.map((c) => {
@@ -73,7 +86,7 @@ export function desfazerPagamento(db: DB, fatura: Fatura): DB {
   }) }) };
 }
 export function receitasDoMes(orcamentos: Orcamento[], mes: string): Orcamento[] {
-  return orcamentos.filter((o) => o.status === "aprovado" && (o.pago ? o.dataPagamento : o.data)?.slice(0, 7) === mes);
+  return orcamentos.filter((o) => o.status === "aprovado" && (o.pago ? o.dataPagamento || o.data : o.data).slice(0, 7) === mes);
 }
 export function receberPedido(db: DB, id: string, data: string): DB {
   if (!dataValida(data)) throw new Error("Informe uma data de recebimento válida");

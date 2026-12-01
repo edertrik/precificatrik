@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
+- Financeiro cash summaries and paid calendar events use the stored payment date (legacy fallback: due/order date), while outstanding bills use due dates; share resumoDespesasDoMes across views so cross-month payments are not omitted or duplicated.
 - Bill edits use editarConta in financeiro.ts; paid installments stay immutable and only unpaid balances/recurrences change, to preserve payment history.
 - All CNPJ forms use the same server-side public lookup with bounded requests and a fallback provider; preserve fields absent from registry data because browser restrictions and service outages must not erase saved contact details.
 - Editable quote subtotals convert to the existing manual base price using quantity and area; round manual totals only after multiplication to avoid losing cents.

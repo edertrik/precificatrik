@@ -88,3 +88,6 @@
 
 # Edição de despesas
 - [x] Editar contas fixas e variáveis preservando pagamentos; verificar valores, datas e persistência.
+
+# Totais do Financeiro
+- [x] Conferir e corrigir totais pagos e recebidos por data de pagamento nas abas e no calendário, incluindo pagamentos de contas vencidas em outro mês.
