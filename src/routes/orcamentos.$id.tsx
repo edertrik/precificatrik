@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Trash2, Plus, Printer, CheckCircle2, MessageCircle, Save, Link2, Search as SearchIcon, UserPlus } from "lucide-react";
+import { ImagePlus, Trash2, Plus, Printer, Download, CheckCircle2, MessageCircle, Save, Link2, Search as SearchIcon, UserPlus } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { companyDetails } from "@/lib/company";
 import { compartilharOrcamento, verOrcamento } from "@/lib/orcamento-online.functions";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
-import { QuotePrintInterno } from "@/components/quote-print-interno";
+import { baixarPdfOrcamento } from "@/lib/pdf-orcamento";
 import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
@@ -35,7 +35,6 @@ function Editor() {
   const db = useDB();
   const nav = useNavigate();
   const [orc, setOrc] = useState<Orcamento | null>(null);
-  const [interno, setInterno] = useState(false);
   const [buscaCliente, setBuscaCliente] = useState("");
   const [novoCliente, setNovoCliente] = useState<{ aberto: boolean; nome: string }>({ aberto: false, nome: "" });
 
@@ -131,6 +130,15 @@ function Editor() {
     toast.success("Cliente avisado — pedido aguardando retirada");
   };
 
+  const baixarPdf = async () => {
+    if (!salvar()) return;
+    try {
+      await baixarPdfOrcamento(db, orc);
+    } catch {
+      toast.error("Não foi possível gerar o PDF");
+    }
+  };
+
   const acoes = (<>
         <button className="btn btn-ghost" onClick={() => salvar() && toast.success("Orçamento salvo")}><Save size={16} />Salvar</button>
         <button className="btn btn-ghost" onClick={linkCliente}><Link2 size={16} />Link de aprovação</button>
@@ -140,11 +148,7 @@ function Editor() {
           await Promise.all(Array.from(document.querySelectorAll<HTMLImageElement>(".quote-print img")).map((img) => img.decode().catch(() => undefined)));
           window.print();
         }}><Printer size={16} />PDF</Button>
-        <Button variant="outline" title="Preço real e margem real — só para você" onClick={() => {
-          if (!salvar()) return;
-          setInterno(true);
-          setTimeout(() => { window.print(); setInterno(false); }, 50);
-        }}><Printer size={16} />PDF interno</Button>
+        <Button variant="outline" title="Salva o PDF do orçamento no computador ou no celular" onClick={baixarPdf}><Download size={16} />Baixar PDF</Button>
         <button className="btn btn-ghost" title="Avisa o cliente pelo WhatsApp que o pedido está pronto" onClick={avisarPronto}><MessageCircle size={16} />Avisar cliente</button>
         {orc.status === "aprovado" && <button className="btn btn-ghost" title="Cria uma cópia editável e preserva esta versão" onClick={() => { const r = revisarOrcamento(db, orc); update((d) => ({ ...d, orcamentos: [...d.orcamentos, r] })); nav({ to: "/orcamentos/$id", params: { id: r.id } }); toast.success(`Revisão #${r.numero} criada`); }}><Plus size={16} />Nova revisão</button>}
         {orc.status !== "aprovado" && !orc.decisao && <button className="btn btn-primary" onClick={() => salvar("aprovado") && toast.success("Aprovado! Virou pedido em contas a receber")}><CheckCircle2 size={16} />Aprovar</button>}
@@ -156,7 +160,7 @@ function Editor() {
         {acoes}
       </PageHeader>
 
-      {interno ? <QuotePrintInterno db={db} orc={orc} /> : <QuotePrint db={db} orc={orc} />}
+      <QuotePrint db={db} orc={orc} />
 
       {orc.decisao && <div className={`card-glow no-print mb-4 p-4 ${orc.decisao.status === "aprovado" ? "border-primary" : "border-destructive"}`}>
         <strong>{orc.decisao.status === "aprovado" ? "Aprovado" : "Recusado"} pelo cliente</strong> em {new Date(orc.decisao.em).toLocaleString("pt-BR")} por {orc.decisao.nome}
