@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { despesasFixasMensais, seed, type ContaPagar } from "@/lib/store";
+import { despesasFixasMensais, gerarParcelasEmDatas, seed, type ContaPagar } from "@/lib/store";
 import { dataValida, desfazerPagamento, faturasDoMes, pagarFatura, receitasDoMes, receberPedido, vencimentoMensal } from "@/lib/financeiro";
 
 const conta: ContaPagar = { id: "agua", descricao: "Água", fornecedorId: "", centro: "fixa", valorMensal: 150, parcelas: [], recorrencia: { inicio: "2026-11-14", dia: 14 } };
@@ -9,6 +9,12 @@ const fatura = (contas: ContaPagar[], mes: string) => {
   return f;
 };
 describe("financeiro mensal", () => {
+  it("cria cada parcela variável na data escolhida, sem intervalo automático", () => {
+    const parcelas = gerarParcelasEmDatas(100, ["2026-12-03", "2026-12-19", "2027-02-07"]);
+    expect(parcelas.map((p) => p.vencimento)).toEqual(["2026-12-03", "2026-12-19", "2027-02-07"]);
+    expect(parcelas.map((p) => p.valor)).toEqual([33.33, 33.33, 33.34]);
+    expect(parcelas.every((p) => !p.paga)).toBe(true);
+  });
   it("repete a fixa de 14/11 em 14/12 e 14/01 sem criar parcelas ao visualizar", () => {
     expect(fatura([conta], "2026-11").parcela.vencimento).toBe("2026-11-14");
     expect(fatura([conta], "2026-12").parcela.vencimento).toBe("2026-12-14");

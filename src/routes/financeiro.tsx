@@ -9,7 +9,7 @@ import { NovoClienteModal } from "@/components/cliente-form";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
 import { dataValida, desfazerPagamento, faturasDoMes, mesValido, pagarFatura, receitasDoMes, receberPedido, type Fatura } from "@/lib/financeiro";
-import { brl, dataBR, gerarParcelas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
+import { brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
   head: () => ({ meta: [
@@ -29,7 +29,7 @@ function Financeiro() {
   const [nova, setNova] = useState(false);
   const [novoFornecedor, setNovoFornecedor] = useState(false);
   const [editarId, setEditarId] = useState<string | null>(null);
-  const novoForm = (centro: CentroDespesa = "fixa") => ({ descricao: "", fornecedorId: "", centro, total: 0, parcelas: 1, primeiro: `${mes}-14`, intervalo: 30 });
+  const novoForm = (centro: CentroDespesa = "fixa") => ({ descricao: "", fornecedorId: "", centro, total: 0, parcelas: 1, primeiro: `${mes}-14`, vencimentos: [`${mes}-14`] });
   const [form, setForm] = useState(() => novoForm());
   const [pagamento, setPagamento] = useState<{ fatura?: Fatura; pedidoId?: string } | null>(null);
   const [dataPagamento, setDataPagamento] = useState(hoje);
@@ -49,12 +49,15 @@ function Financeiro() {
     setNova(true);
   };
   const salvar = () => {
-    if (!form.descricao.trim() || !Number.isFinite(form.total) || form.total <= 0 || !dataValida(form.primeiro) || form.intervalo < 1 || form.parcelas < 1 || form.parcelas > 48) { toast.error("Preencha descrição, valor e vencimentos válidos"); return; }
+    const vencimentosValidos = form.centro === "fixa"
+      ? dataValida(form.primeiro)
+      : form.vencimentos.length === form.parcelas && form.vencimentos.every(dataValida);
+    if (!form.descricao.trim() || !Number.isFinite(form.total) || form.total <= 0 || !vencimentosValidos || form.parcelas < 1 || form.parcelas > 48) { toast.error("Preencha descrição, valor e a data de cada parcela"); return; }
     update((d) => {
       const existente = d.contas.find((c) => c.id === editarId);
       const conta: ContaPagar = { ...existente, id: existente?.id ?? uid(), descricao: form.descricao.trim(), fornecedorId: form.fornecedorId,
         centro: existente?.centro ?? form.centro, valorMensal: form.centro === "fixa" ? form.total : 0,
-        parcelas: existente?.parcelas ?? (form.centro === "fixa" ? [] : gerarParcelas(form.total, form.parcelas, form.primeiro, form.intervalo)),
+        parcelas: existente?.parcelas ?? (form.centro === "fixa" ? [] : gerarParcelasEmDatas(form.total, form.vencimentos)),
         ...(form.centro === "fixa" ? { recorrencia: { inicio: form.primeiro, dia: Number(form.primeiro.slice(8, 10)) } } : {}),
       };
       return { ...d, empresa: { ...d.empresa, custoFixoAutomatico: form.centro === "fixa" || (d.empresa.custoFixoAutomatico ?? false) }, contas: existente ? d.contas.map((c) => c.id === existente.id ? conta : c) : [...d.contas, conta] };
@@ -127,8 +130,16 @@ function Financeiro() {
         <Field label="Descrição" className="col-span-2"><input className="field" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} /></Field>
         <div className="col-span-2 flex items-end gap-2"><Field label="Fornecedor" className="min-w-0 flex-1"><select className="field" value={form.fornecedorId} onChange={(e) => setForm({ ...form, fornecedorId: e.target.value })}><option value="">—</option>{db.pessoas.filter((p) => p.tipo === "fornecedor").map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field><Button variant="outline" size="icon" aria-label="Cadastrar novo fornecedor" title="Cadastrar novo fornecedor" onClick={() => setNovoFornecedor(true)}><Plus size={16} /></Button></div>
         <Field label={form.centro === "fixa" ? "Valor mensal (R$)" : "Valor total (R$)"}><input className="field" type="number" min={0} step="0.01" value={form.total} onChange={(e) => setForm({ ...form, total: +e.target.value })} /></Field>
-        <Field label={form.centro === "fixa" ? "Primeiro vencimento mensal" : "1º vencimento"}><input className="field" type="date" value={form.primeiro} onChange={(e) => setForm({ ...form, primeiro: e.target.value })} /></Field>
-        {form.centro === "variavel" && <><Field label="Parcelas"><input className="field" type="number" min={1} max={48} value={form.parcelas} onChange={(e) => setForm({ ...form, parcelas: +e.target.value })} /></Field><Field label="Intervalo (dias)"><input className="field" type="number" min={1} value={form.intervalo} onChange={(e) => setForm({ ...form, intervalo: +e.target.value })} /></Field></>}
+        {form.centro === "fixa" ? <Field label="Primeiro vencimento mensal"><input className="field" type="date" value={form.primeiro} onChange={(e) => setForm({ ...form, primeiro: e.target.value })} /></Field> : <>
+          <Field label="Número de parcelas" className="col-span-2"><input className="field" type="number" min={1} max={48} value={form.parcelas} onChange={(e) => {
+            const parcelas = Math.max(1, Math.min(48, Math.floor(+e.target.value || 1)));
+            setForm({ ...form, parcelas, vencimentos: Array.from({ length: parcelas }, (_, i) => form.vencimentos[i] ?? "") });
+          }} /></Field>
+          <div className="col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {form.vencimentos.map((vencimento, i) => <Field key={i} label={`Vencimento da ${i + 1}ª parcela`}><input className="field" type="date" value={vencimento} onChange={(e) => setForm({ ...form, vencimentos: form.vencimentos.map((data, indice) => indice === i ? e.target.value : data) })} /></Field>)}
+          </div>
+          <p className="col-span-2 text-xs text-muted-foreground">Escolha cada data separadamente; não há intervalo automático entre as parcelas.</p>
+        </>}
         <div className="col-span-2 flex justify-end"><Button onClick={salvar}>Salvar</Button></div>
       </div>
     </Modal>

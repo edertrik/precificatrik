@@ -457,16 +457,19 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const dataBR = (s?: string) => (s ? s.split("-").reverse().join("/") : "");
 
+export function gerarParcelasEmDatas(total: number, vencimentos: string[]): Parcela[] {
+  const base = Math.floor((total / vencimentos.length) * 100) / 100;
+  return vencimentos.map((vencimento, i) => ({
+    vencimento,
+    valor: i === vencimentos.length - 1 ? round2(total - base * (vencimentos.length - 1)) : base,
+    paga: false,
+  }));
+}
+
 export function gerarParcelas(total: number, n: number, primeiro: string, intervaloDias = 30): Parcela[] {
-  const base = Math.floor((total / n) * 100) / 100;
-  const out: Parcela[] = [];
   const d0 = new Date(primeiro + "T12:00:00");
-  for (let i = 0; i < n; i++) {
-    const d = new Date(d0.getTime() + i * intervaloDias * 864e5);
-    const valor = i === n - 1 ? round2(total - base * (n - 1)) : base;
-    out.push({ vencimento: d.toISOString().slice(0, 10), valor, paga: false });
-  }
-  return out;
+  const vencimentos = Array.from({ length: n }, (_, i) => new Date(d0.getTime() + i * intervaloDias * 864e5).toISOString().slice(0, 10));
+  return gerarParcelasEmDatas(total, vencimentos);
 }
 
 export async function buscarCNPJ(cnpj: string) {

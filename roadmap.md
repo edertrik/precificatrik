@@ -82,3 +82,6 @@
 
 # Numeração dos orçamentos
 - [x] Numerar os orçamentos existentes e os próximos em sequência a partir de 2601, preservando seus dados e vínculos.
+
+# Parcelas variáveis
+- [x] Permitir uma data de vencimento independente para cada parcela e verificar o lançamento.
