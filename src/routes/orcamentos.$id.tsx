@@ -129,9 +129,7 @@ function Editor() {
     window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, "_blank");
   };
 
-  return (
-    <div>
-      <PageHeader title={`Orçamento #${orc.numero}`} sub={`Status: ${orc.status}`}>
+  const acoes = (<>
         <button className="btn btn-ghost" onClick={() => salvar() && toast.success("Orçamento salvo")}><Save size={16} />Salvar</button>
         <button className="btn btn-ghost" onClick={linkCliente}><Link2 size={16} />Link de aprovação</button>
         <button className="btn btn-ghost" onClick={whatsapp}><MessageCircle size={16} />WhatsApp</button>
@@ -148,6 +146,12 @@ function Editor() {
         <button className="btn btn-ghost" title="Envia para você, com margem real" onClick={whatsappInterno}><MessageCircle size={16} />WhatsApp interno</button>
         {orc.status === "aprovado" && <button className="btn btn-ghost" title="Cria uma cópia editável e preserva esta versão" onClick={() => { const r = revisarOrcamento(db, orc); update((d) => ({ ...d, orcamentos: [...d.orcamentos, r] })); nav({ to: "/orcamentos/$id", params: { id: r.id } }); toast.success(`Revisão #${r.numero} criada`); }}><Plus size={16} />Nova revisão</button>}
         {orc.status !== "aprovado" && !orc.decisao && <button className="btn btn-primary" onClick={() => salvar("aprovado") && toast.success("Aprovado! Virou pedido em contas a receber")}><CheckCircle2 size={16} />Aprovar</button>}
+  </>);
+
+  return (
+    <div>
+      <PageHeader title={`Orçamento #${orc.numero}`} sub={`Status: ${orc.status}`}>
+        {acoes}
       </PageHeader>
 
       {interno ? <QuotePrintInterno db={db} orc={orc} /> : <QuotePrint db={db} orc={orc} />}
@@ -298,6 +302,7 @@ function Editor() {
           setBuscaCliente("");
         }}
       />
+      <div className="no-print mt-6 flex flex-wrap justify-end gap-2">{acoes}</div>
     </div>
   );
 }
