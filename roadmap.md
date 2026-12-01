@@ -85,3 +85,6 @@
 
 # Parcelas variáveis
 - [x] Permitir uma data de vencimento independente para cada parcela e verificar o lançamento.
+
+# Edição de despesas
+- [x] Editar contas fixas e variáveis preservando pagamentos; verificar valores, datas e persistência.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { despesasFixasMensais, gerarParcelasEmDatas, seed, type ContaPagar } from "@/lib/store";
-import { dataValida, desfazerPagamento, deslocarMes, faturasDoMes, pagarFatura, receitasDoMes, receberPedido, vencimentoMensal } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, editarConta, faturasDoMes, pagarFatura, receitasDoMes, receberPedido, vencimentoMensal } from "@/lib/financeiro";
 
 const conta: ContaPagar = { id: "agua", descricao: "Água", fornecedorId: "", centro: "fixa", valorMensal: 150, parcelas: [], recorrencia: { inicio: "2026-11-14", dia: 14 } };
 const fatura = (contas: ContaPagar[], mes: string) => {
@@ -9,6 +9,34 @@ const fatura = (contas: ContaPagar[], mes: string) => {
   return f;
 };
 describe("financeiro mensal", () => {
+  it("edita descrição, valor e datas de uma conta variável", () => {
+    const variavel = { ...conta, centro: "variavel" as const, parcelas: gerarParcelasEmDatas(300, ["2026-12-03", "2026-12-19", "2027-02-07"]) };
+    const editada = editarConta(variavel, { descricao: "Material atualizado", fornecedorId: "fornecedor", total: 450, primeiro: "", vencimentos: ["2026-12-05", "2027-01-08", "2027-02-10"] });
+    expect(editada.id).toBe(conta.id);
+    expect(editada.descricao).toBe("Material atualizado");
+    expect(editada.fornecedorId).toBe("fornecedor");
+    expect(editada.parcelas.map((p) => p.valor)).toEqual([150, 150, 150]);
+    expect(editada.parcelas.map((p) => p.vencimento)).toEqual(["2026-12-05", "2027-01-08", "2027-02-10"]);
+  });
+  it("preserva parcelas variáveis pagas e distribui só o saldo restante", () => {
+    const paga = { vencimento: "2026-12-03", valor: 100, paga: true, dataPagamento: "2026-12-04" };
+    const variavel = { ...conta, centro: "variavel" as const, parcelas: [paga, { vencimento: "2026-12-19", valor: 100, paga: false }] };
+    const dados = { descricao: "Água", fornecedorId: "", total: 250, primeiro: "", vencimentos: ["2026-12-10", "2027-01-08"] };
+    const editada = editarConta(variavel, dados);
+    expect(editada.parcelas[0]).toEqual(paga);
+    expect(editada.parcelas[1]).toEqual({ vencimento: "2027-01-08", valor: 150, paga: false });
+    expect(() => editarConta(variavel, { ...dados, total: 90 })).toThrow();
+    expect(() => editarConta(variavel, { ...dados, vencimentos: ["2026-12-10"] })).toThrow();
+  });
+  it("edita fixa e próximas cobranças sem alterar o pagamento antigo", () => {
+    const paga = { vencimento: "2026-11-14", valor: 150, paga: true, dataPagamento: "2026-11-16" };
+    const fixa = { ...conta, parcelas: [paga, { vencimento: "2026-12-14", valor: 150, paga: false }] };
+    const editada = editarConta(fixa, { descricao: "Água reajustada", fornecedorId: "", total: 180, primeiro: "2026-11-20", vencimentos: [] });
+    expect(editada.parcelas[0]).toEqual(paga);
+    expect(fatura([editada], "2026-12").parcela).toEqual({ vencimento: "2026-12-20", valor: 180, paga: false });
+    expect(fatura([editada], "2027-01").parcela.valor).toBe(180);
+    expect(despesasFixasMensais({ ...seed(), contas: [editada] })).toBe(180);
+  });
   it("avança e volta meses com as setas, virando o ano", () => {
     expect(deslocarMes("2026-12", 1)).toBe("2027-01");
     expect(deslocarMes("2026-12", -1)).toBe("2026-11");

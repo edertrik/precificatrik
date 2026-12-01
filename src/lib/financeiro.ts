@@ -1,4 +1,4 @@
-import type { ContaPagar, DB, Orcamento, Parcela } from "./store";
+import { gerarParcelasEmDatas, type ContaPagar, type DB, type Orcamento, type Parcela } from "./store";
 
 export type Fatura = { conta: ContaPagar; parcela: Parcela; indice: number | null };
 export const mesValido = (mes: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(mes);
@@ -12,6 +12,32 @@ export function deslocarMes(mes: string, delta: number): string {
 export function dataValida(data: string): boolean {
   const d = new Date(`${data}T12:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(data) && Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === data;
+}
+/** Edita a conta sem alterar ocorrências já pagas. */
+export function editarConta(conta: ContaPagar, dados: { descricao: string; fornecedorId: string; total: number; primeiro: string; vencimentos: string[] }): ContaPagar {
+  const base = { ...conta, descricao: dados.descricao.trim(), fornecedorId: dados.fornecedorId };
+  if (!base.descricao || !Number.isFinite(dados.total) || dados.total <= 0) throw new Error("Informe descrição e valor válido");
+  if (conta.centro === "fixa") {
+    if (!dataValida(dados.primeiro)) throw new Error("Informe um vencimento válido");
+    const dia = Number(dados.primeiro.slice(8, 10));
+    return { ...base, valorMensal: dados.total, recorrencia: { inicio: dados.primeiro, dia }, parcelas: conta.parcelas.map((p) => p.paga ? p : { ...p, valor: dados.total, vencimento: vencimentoMensal(p.vencimento.slice(0, 7), dia) }) };
+  }
+  if (!dados.vencimentos.length || dados.vencimentos.length > 48 || !dados.vencimentos.every(dataValida)) throw new Error("Informe a data de cada parcela");
+  const pagas = conta.parcelas.filter((p) => p.paga);
+  if (pagas.length && dados.vencimentos.length !== conta.parcelas.length) throw new Error("Desfaça os pagamentos antes de alterar o número de parcelas");
+  const pago = Math.round(pagas.reduce((s, p) => s + p.valor, 0) * 100);
+  const restante = Math.round(dados.total * 100) - pago;
+  const datasAbertas = dados.vencimentos.filter((_, i) => !conta.parcelas[i]?.paga);
+  if (restante < 0 || (datasAbertas.length ? restante <= 0 : restante !== 0)) throw new Error("O total deve preservar os valores já pagos e cobrir as parcelas em aberto");
+  const abertas = gerarParcelasEmDatas(restante / 100, datasAbertas);
+  let indice = 0;
+  return { ...base, parcelas: dados.vencimentos.map((_, i) => {
+    const antiga = conta.parcelas[i];
+    if (antiga?.paga) return antiga;
+    const parcela = abertas[indice++];
+    if (!parcela) throw new Error("Parcela ausente");
+    return { ...antiga, ...parcela };
+  }) };
 }
 export function vencimentoMensal(mes: string, dia: number): string {
   if (!mesValido(mes) || !Number.isInteger(dia) || dia < 1 || dia > 31) throw new Error("Vencimento inválido");
