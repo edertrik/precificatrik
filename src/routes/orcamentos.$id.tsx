@@ -271,7 +271,7 @@ function Editor() {
         </div>
         {orc.linhas.some((l) => l.layout) && (
           <div className="mt-4 flex flex-wrap gap-3">
-            {orc.linhas.map((l, i) => l.layout && <figure key={l.id} className="text-xs"><img src={l.layout} alt={`Layout item ${i + 1}`} className="h-24 rounded border object-contain" /><figcaption>Item {i + 1}</figcaption></figure>)}
+            {orc.linhas.map((l, i) => l.layout && <figure key={l.id} className="relative text-xs"><button type="button" aria-label={`Excluir layout item ${i + 1}`} className="no-print absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground shadow" onClick={() => setLinha(l.id, { layout: undefined })}>×</button><img src={l.layout} alt={`Layout item ${i + 1}`} className="h-24 rounded border object-contain" /><figcaption>Item {i + 1}</figcaption></figure>)}
           </div>
         )}
       </div>
@@ -361,8 +361,8 @@ function LayoutBtn({ value, onChange }: { value?: string | undefined; onChange: 
       <button className={`btn px-2 ${value ? "text-primary" : "btn-ghost"}`} aria-label="Adicionar layout" onClick={() => ref.current?.click()}><ImagePlus size={18} /></button>
       <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => {
         const f = e.target.files?.[0]; if (!f) return;
-        if (f.size > 1.5e6) { toast.error("Imagem muito grande (máx. 1,5 MB)"); return; }
-        const r = new FileReader(); r.onload = () => onChange(String(r.result)); r.readAsDataURL(f);
+        e.target.value = "";
+        reduzirImagem(f).then(onChange).catch(() => toast.error("Não foi possível ler a imagem"));
       }} />
     </>
   );
@@ -383,4 +383,24 @@ function Rentabilidade({ db, orc }: { db: Parameters<typeof rentabilidadeOrc>[0]
       {baixo && <p role="alert" className="mt-2 text-sm text-destructive">Atenção: a margem deste orçamento está abaixo do esperado.</p>}
     </section>
   );
+}
+
+/** Reduz a imagem para miniatura leve (máx. 480px, JPEG) antes de salvar no orçamento. */
+function reduzirImagem(f: File, max = 480, qualidade = 0.6): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const ctx = c.getContext("2d"); if (!ctx) { URL.revokeObjectURL(url); reject(new Error("canvas")); return; }
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL("image/jpeg", qualidade));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("img")); };
+    img.src = url;
+  });
 }

@@ -81,7 +81,7 @@ export type LinhaOrc = {
   acabamentoIds: string[];
   altura: number;
   largura: number;
-  layout?: string;
+  layout?: string | undefined;
   /** Preço de venda digitado (por m² ou por unidade, conforme cobraPorM2); substitui o sugerido. */
   precoManual?: number | undefined;
   /** Snapshot imutável gravado na aprovação: mudanças de cadastro não alteram o preço. */
