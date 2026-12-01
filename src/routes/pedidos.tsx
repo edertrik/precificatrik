@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge, PageHeader, Search, match } from "@/components/kit";
+import { Th, useOrdem } from "@/components/ordenar";
+import { receberPedido } from "@/lib/financeiro";
 import { brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/pedidos")({
@@ -23,9 +25,15 @@ function Pedidos() {
   const [q, setQ] = useState("");
   const [f, setF] = useState("abertos");
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "—";
-  const lista = db.orcamentos.filter((o) => o.status === "aprovado" && (f === "todos" || (f === "pagos" ? o.pago : !o.pago)) && match(q, o.numero, nome(o.clienteId)));
+  const ord = useOrdem<"numero" | "cliente" | "data" | "situacao" | "valor">("data");
+  const lista = ord.ordenar(
+    db.orcamentos.filter((o) => o.status === "aprovado" && (f === "todos" || (f === "pagos" ? o.pago : !o.pago)) && match(q, o.numero, nome(o.clienteId))),
+    (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "situacao" ? (o.pago ? 1 : 0) : totalOrc(db, o)),
+  );
   const confirmar = (id: string) => {
-    update((d) => ({ ...d, orcamentos: d.orcamentos.map((o) => (o.id === id ? { ...o, pago: true, dataPagamento: new Date().toISOString().slice(0, 10) } : o)) }));
+    const hoje = new Date();
+    const data = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+    update((d) => receberPedido(d, id, data));
     toast.success("Pagamento confirmado — lançado no financeiro");
   };
   return (
@@ -37,7 +45,7 @@ function Pedidos() {
           <select className="field w-auto" value={f} onChange={(e) => setF(e.target.value)}><option value="abertos">A receber</option><option value="pagos">Pagos</option><option value="todos">Todos</option></select>
         </div>
         <table className="tbl">
-          <thead><tr><th>Pedido</th><th>Cliente</th><th>Aprovado em</th><th>Situação</th><th className="text-right">Valor</th><th /></tr></thead>
+          <thead><tr><Th k="numero" o={ord}>Pedido</Th><Th k="cliente" o={ord}>Cliente</Th><Th k="data" o={ord}>Aprovado em</Th><Th k="situacao" o={ord}>Situação</Th><Th k="valor" o={ord} right>Valor</Th><th /></tr></thead>
           <tbody>
             {lista.map((o) => (
               <tr key={o.id}>
