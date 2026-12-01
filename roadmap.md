@@ -91,3 +91,6 @@
 
 # Totais do Financeiro
 - [x] Conferir e corrigir totais pagos e recebidos por data de pagamento nas abas e no calendário, incluindo pagamentos de contas vencidas em outro mês.
+
+# Documentos únicos nos contatos
+- [x] Impedir CPF/CNPJ repetidos e carregar o cadastro existente em Clientes, Orçamentos e Financeiro; testar criação, edição e reutilização.

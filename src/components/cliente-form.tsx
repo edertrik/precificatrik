@@ -3,7 +3,8 @@ import { Search as SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Modal } from "@/components/kit";
 import { Button } from "@/components/ui/button";
-import { buscarCNPJ, enderecoPessoa, uid, update, type Pessoa } from "@/lib/store";
+import { buscarCNPJ, enderecoPessoa, uid, useDB, type Pessoa } from "@/lib/store";
+import { avisoContatoExistente, contatoPorDocumento, gravarContato } from "@/lib/contatos";
 
 const vazio = (): Pessoa => ({
   id: "", tipo: "cliente", pf: false, documento: "", nome: "", contato: "", telefone: "", email: "", endereco: "", observacoes: "",
@@ -24,8 +25,8 @@ export function preencherReceita(atual: Pessoa, r: DadosReceita): Pessoa {
   };
 }
 
-export function CamposPessoa({ p, set, busy, buscar, tipoSelect }: {
-  p: Pessoa; set: (k: keyof Pessoa, v: string | boolean) => void; busy: boolean; buscar: () => void; tipoSelect?: boolean;
+export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocumento }: {
+  p: Pessoa; set: (k: keyof Pessoa, v: string | boolean) => void; busy: boolean; buscar: () => void; tipoSelect?: boolean; verificarDocumento?: () => void;
 }) {
   const txt = (k: keyof Pessoa, label: string, className?: string, type = "text") => (
     <Field label={label} {...(className ? { className } : {})}>
@@ -50,7 +51,7 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect }: {
       </Field>
       <Field label={p.pf ? "CPF" : "CNPJ"} {...(tipoSelect ? { className: "sm:col-span-2" } : {})}>
         <div className="flex gap-2">
-          <input aria-label={p.pf ? "CPF" : "CNPJ"} className="field min-w-0" value={p.documento} onChange={(e) => set("documento", e.target.value)} />
+          <input aria-label={p.pf ? "CPF" : "CNPJ"} className="field min-w-0" value={p.documento} onChange={(e) => set("documento", e.target.value)} onBlur={verificarDocumento} />
           {!p.pf && (
             <Button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={buscar}>
               <SearchIcon size={14} />
@@ -92,14 +93,24 @@ export function NovoClienteModal({
 }) {
   const [p, setP] = useState<Pessoa>(vazio);
   const [busy, setBusy] = useState(false);
+  const db = useDB();
 
   useEffect(() => {
     if (open) setP({ ...vazio(), nome: nomeInicial, tipo });
   }, [open, nomeInicial, tipo]);
 
-  const set = (k: keyof Pessoa, v: string | boolean) => setP((atual) => ({ ...atual, [k]: v }));
+  const set = (k: keyof Pessoa, v: string | boolean) => setP((atual) => ({ ...atual, [k]: v, ...(k === "documento" ? { id: "" } : {}) }));
+
+  const verificarDocumento = () => {
+    const existente = contatoPorDocumento(db.pessoas, p.documento);
+    if (!existente) return false;
+    if (p.id !== existente.id) toast.warning(avisoContatoExistente(existente));
+    setP(existente);
+    return true;
+  };
 
   const buscar = async () => {
+    if (verificarDocumento()) return;
     setBusy(true);
     try {
       const r = await buscarCNPJ(p.documento);
@@ -113,24 +124,33 @@ export function NovoClienteModal({
   };
 
   const salvar = () => {
+    const existente = contatoPorDocumento(db.pessoas, p.documento);
+    if (existente) {
+      toast.warning(avisoContatoExistente(existente));
+      onSalvo(existente);
+      onClose();
+      return;
+    }
     if (!p.nome.trim()) {
       toast.error(`Informe o nome do ${tipo}`);
       return;
     }
     const novo: Pessoa = { ...p, id: uid(), tipo, nome: p.nome.trim(), endereco: enderecoPessoa(p) };
-    update((d) => ({ ...d, pessoas: [...d.pessoas, novo] }));
-    toast.success(tipo === "fornecedor" ? "Fornecedor cadastrado" : "Cliente cadastrado");
-    onSalvo(novo);
+    const resultado = gravarContato(novo, true);
+    if (resultado.reutilizado) toast.warning(avisoContatoExistente(resultado.pessoa));
+    else toast.success(tipo === "fornecedor" ? "Fornecedor cadastrado" : "Cliente cadastrado");
+    onSalvo(resultado.pessoa);
     onClose();
   };
 
   return (
     <Modal open={open} onClose={onClose} title={`Cadastrar novo ${tipo}`} wide>
       <div className="grid gap-3 sm:grid-cols-2">
-        <CamposPessoa p={p} set={set} busy={busy} buscar={buscar} />
+        <CamposPessoa p={p} set={set} busy={busy} buscar={buscar} verificarDocumento={verificarDocumento} />
+        {p.id && <p className="text-sm text-warning sm:col-span-2">{avisoContatoExistente(p)}</p>}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button className="btn btn-ghost" onClick={onClose}>Cancelar</Button>
-          <Button className="btn btn-primary" onClick={salvar}>Salvar {tipo}</Button>
+          <Button className="btn btn-primary" onClick={salvar}>{p.id ? "Usar cadastro existente" : `Salvar ${tipo}`}</Button>
         </div>
       </div>
     </Modal>

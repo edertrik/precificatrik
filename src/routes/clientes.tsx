@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Badge, Modal, PageHeader, Search, match } from "@/components/kit";
 import { buscarCNPJ, enderecoPessoa, uid, update, useDB, type Pessoa } from "@/lib/store";
 import { CamposPessoa, preencherReceita } from "@/components/cliente-form";
+import { avisoContatoExistente, contatoPorDocumento, gravarContato } from "@/lib/contatos";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/clientes")({
   head: () => ({
@@ -32,15 +34,28 @@ function Clientes() {
   const lista = db.pessoas.filter((p) => (filtro === "todos" || p.tipo === filtro) && match(q, p.nome, p.documento, p.telefone, p.email, p.contato));
 
   const salvar = () => {
-    if (!edit || !edit.nome.trim()) { toast.error("Informe o nome"); return; }
+    if (!edit) return;
+    if (verificarDocumento()) return;
+    if (!edit.nome.trim()) { toast.error("Informe o nome"); return; }
     const p = { ...edit, id: edit.id || uid(), endereco: enderecoPessoa(edit) };
-    update((d) => ({ ...d, pessoas: edit.id ? d.pessoas.map((x) => (x.id === p.id ? p : x)) : [...d.pessoas, p] }));
+    const resultado = gravarContato(p);
+    if (resultado.reutilizado) { setEdit(resultado.pessoa); toast.warning(avisoContatoExistente(resultado.pessoa)); return; }
     setEdit(null);
     toast.success("Cadastro salvo");
   };
 
+  const verificarDocumento = () => {
+    if (!edit) return false;
+    const existente = contatoPorDocumento(db.pessoas, edit.documento, edit.id);
+    if (!existente) return false;
+    setEdit(existente);
+    toast.warning(avisoContatoExistente(existente));
+    return true;
+  };
+
   const cnpj = async () => {
     if (!edit) return;
+    if (verificarDocumento()) return;
     setBusy(true);
     try {
       const r = await buscarCNPJ(edit.documento);
@@ -89,10 +104,10 @@ function Clientes() {
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Editar cadastro" : "Novo cadastro"} wide>
         {edit && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <CamposPessoa p={edit} set={set} busy={busy} buscar={cnpj} tipoSelect />
+            <CamposPessoa p={edit} set={set} busy={busy} buscar={cnpj} tipoSelect verificarDocumento={verificarDocumento} />
             <div className="flex justify-end gap-2 sm:col-span-2">
               <button className="btn btn-ghost" onClick={() => setEdit(null)}>Cancelar</button>
-              <button className="btn btn-primary" onClick={salvar}>Salvar</button>
+              <Button onClick={salvar}>Salvar</Button>
             </div>
           </div>
         )}
