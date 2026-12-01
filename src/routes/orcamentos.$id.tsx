@@ -12,7 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { baixarPdfOrcamento } from "@/lib/pdf-orcamento";
-import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, compactarLayouts, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   head: () => ({
@@ -83,7 +83,18 @@ function Editor() {
   const salvar = (status = orc.status) => {
     if (!orc.clienteId) { toast.error("Selecione o cliente"); return false; }
     const o = status === "aprovado" ? congelarOrcamento(db, { ...orc, status }) : { ...orc, status };
-    update((d) => ({ ...d, orcamentos: d.orcamentos.some((x) => x.id === o.id) ? d.orcamentos.map((x) => (x.id === o.id ? o : x)) : [...d.orcamentos, o] }));
+    const gravar = () => update((d) => ({ ...d, orcamentos: d.orcamentos.some((x) => x.id === o.id) ? d.orcamentos.map((x) => (x.id === o.id ? o : x)) : [...d.orcamentos, o] }));
+    try {
+      gravar();
+    } catch {
+      setOrc(o);
+      toast.loading("Liberando espaço: diminuindo imagens antigas…", { id: "espaco" });
+      void compactarLayouts().then(() => {
+        try { gravar(); toast.success("Orçamento salvo", { id: "espaco" }); }
+        catch { toast.error("Sem espaço para salvar. Exclua (×) algumas imagens de layout de orçamentos antigos e tente de novo.", { id: "espaco", duration: 10000 }); }
+      });
+      return false;
+    }
     setOrc(o);
     if (id === "novo") nav({ to: "/orcamentos/$id", params: { id: o.id }, replace: true });
     return true;

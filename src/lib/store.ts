@@ -326,8 +326,16 @@ function load(): DB {
 }
 
 export function update(fn: (d: DB) => DB) {
-  state = sincronizarCustos(aplicarCustosSimplificados(fn(load())));
-  localStorage.setItem(KEY, JSON.stringify(state));
+  const next = sincronizarCustos(aplicarCustosSimplificados(fn(load())));
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch (e) {
+    // Espaço do navegador cheio (normalmente imagens de layout antigas e pesadas): não perde a alteração na tela.
+    state = next;
+    listeners.forEach((l) => l());
+    throw new Error("ARMAZENAMENTO_CHEIO", { cause: e });
+  }
+  state = next;
   listeners.forEach((l) => l());
 }
 
@@ -517,4 +525,31 @@ export function revisarOrcamento(db: DB, o: Orcamento): Orcamento {
 /** Soma das despesas variáveis sobre a venda, como fração (0,02 = 2%). */
 export function percentualVariaveis(db: DB): number {
   return (db.empresa.despesasVariaveis ?? []).reduce((s, d) => s + Math.max(0, d.percentual), 0) / 100;
+}
+
+/** Reduz imagens de layout antigas (salvas antes da compressão) para liberar espaço no navegador. */
+export async function compactarLayouts(max = 480, qualidade = 0.6, limite = 120_000): Promise<number> {
+  if (typeof document === "undefined") return 0;
+  const db = load();
+  const grandes = new Map<string, string>();
+  for (const o of db.orcamentos) for (const l of o.linhas) if (l.layout && l.layout.length > limite) grandes.set(l.layout, "");
+  if (!grandes.size) return 0;
+  for (const src of grandes.keys()) {
+    try {
+      const img = new Image();
+      await new Promise<void>((ok, err) => { img.onload = () => ok(); img.onerror = () => err(new Error("img")); img.src = src; });
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+      const ctx = c.getContext("2d"); if (!ctx) continue;
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      const out = c.toDataURL("image/jpeg", qualidade);
+      if (out.length < src.length) grandes.set(src, out);
+    } catch { /* mantém a original */ }
+  }
+  const trocar = (v?: string) => (v && grandes.get(v)) || v;
+  try {
+    update((d) => ({ ...d, orcamentos: d.orcamentos.map((o) => ({ ...o, linhas: o.linhas.map((l) => (l.layout ? { ...l, layout: trocar(l.layout) } : l)) })) }));
+  } catch { /* continua cheio; o aviso aparece ao salvar */ }
+  return [...grandes.values()].filter(Boolean).length;
 }
