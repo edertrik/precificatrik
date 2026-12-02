@@ -1,4 +1,4 @@
-import { gerarParcelasEmDatas, type ContaPagar, type DB, type Orcamento, type Parcela } from "./store";
+import { gerarParcelasEmDatas, round2, totalOrc, type ContaPagar, type DB, type FormaPagamento, type Orcamento, type Parcela } from "./store";
 
 export type Fatura = { conta: ContaPagar; parcela: Parcela; indice: number | null };
 export const mesValido = (mes: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(mes);
@@ -92,7 +92,23 @@ export function excluirConta(db: DB, id: string): DB {
 export function receitasDoMes(orcamentos: Orcamento[], mes: string): Orcamento[] {
   return orcamentos.filter((o) => o.status === "aprovado" && (o.pago ? o.dataPagamento || o.data : o.data).slice(0, 7) === mes);
 }
-export function receberPedido(db: DB, id: string, data: string): DB {
+export type Recebimento = { forma?: FormaPagamento | ""; entrada: number; recebido: number; restanteDesconto: boolean };
+/**
+ * Confirma o pagamento de um pedido. Sem `rec`, quita o saldo todo.
+ * Com `rec`: entrada já paga + valor recebido agora; se sobrar saldo, ele vira desconto
+ * (pedido quitado com valor final menor) ou fica em aberto como pagamento parcial.
+ */
+export function receberPedido(db: DB, id: string, data: string, rec?: Recebimento): DB {
   if (!dataValida(data)) throw new Error("Informe uma data de recebimento válida");
-  return { ...db, orcamentos: db.orcamentos.map((o) => o.id === id && o.status === "aprovado" ? { ...o, pago: true, dataPagamento: data } : o) };
+  return { ...db, orcamentos: db.orcamentos.map((o) => {
+    if (o.id !== id || o.status !== "aprovado") return o;
+    if (!rec) return { ...o, pago: true, dataPagamento: data };
+    const entrada = Math.max(0, rec.entrada || 0), recebido = Math.max(0, rec.recebido || 0);
+    const pagamento = { ...(o.pagamento ?? { forma: "" as const, entrada: 0 }), forma: rec.forma ?? o.pagamento?.forma ?? "", entrada: round2(entrada + recebido) };
+    const base = { ...o, pagamento, descontoRecebimento: 0 };
+    const restante = round2(totalOrc(db, base) - pagamento.entrada);
+    if (restante <= 0) return { ...base, pago: true, dataPagamento: data };
+    if (rec.restanteDesconto) return { ...base, descontoRecebimento: restante, pago: true, dataPagamento: data };
+    return { ...base, pago: false };
+  }) };
 }

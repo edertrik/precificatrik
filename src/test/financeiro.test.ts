@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { despesasFixasMensais, gerarParcelasEmDatas, seed, type ContaPagar } from "@/lib/store";
+import { despesasFixasMensais, gerarParcelasEmDatas, saldoOrc, seed, totalOrc, type ContaPagar } from "@/lib/store";
 import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, faturasDoMes, pagarFatura, pagamentosDoMes, receitasDoMes, receberPedido, resumoDespesasDoMes, vencimentoMensal } from "@/lib/financeiro";
 
 const conta: ContaPagar = { id: "agua", descricao: "Água", fornecedorId: "", centro: "fixa", valorMensal: 150, parcelas: [], recorrencia: { inicio: "2026-11-14", dia: 14 } };
@@ -138,5 +138,21 @@ describe("financeiro mensal", () => {
     expect(recebido.orcamentos.find((o) => o.id === pedido.id)?.dataPagamento).toBe("2027-01-05");
     expect(receitasDoMes(recebido.orcamentos, "2026-11").map((o) => o.id)).not.toContain(pedido.id);
     expect(recebido.orcamentos.find((o) => o.id === pedido.id)?.linhas).toEqual(pedido.linhas);
+  });
+  it("recebimento com entrada parcial deixa saldo aberto e desconto fecha a venda com valor menor", () => {
+    const db = seed();
+    const pedido = db.orcamentos.find((o) => o.status === "aprovado" && !o.pago);
+    if (!pedido) throw new Error("Pedido ausente");
+    const total = totalOrc(db, pedido);
+    const parcial = receberPedido(db, pedido.id, "2027-01-05", { forma: "Pix", entrada: 0, recebido: 10, restanteDesconto: false });
+    const p1 = parcial.orcamentos.find((o) => o.id === pedido.id)!;
+    expect(p1.pago).toBe(false);
+    expect(p1.pagamento?.forma).toBe("Pix");
+    expect(saldoOrc(parcial, p1)).toBeCloseTo(total - 10, 2);
+    const final = receberPedido(parcial, pedido.id, "2027-01-06", { forma: "Dinheiro", entrada: 10, recebido: 5, restanteDesconto: true });
+    const p2 = final.orcamentos.find((o) => o.id === pedido.id)!;
+    expect(p2.pago).toBe(true);
+    expect(p2.descontoRecebimento).toBeCloseTo(total - 15, 2);
+    expect(totalOrc(final, p2)).toBeCloseTo(15, 2);
   });
 });

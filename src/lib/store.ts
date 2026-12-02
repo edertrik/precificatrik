@@ -103,6 +103,8 @@ export type Orcamento = {
   linkChave?: string;
   pagamento?: { forma: FormaPagamento | ""; parcelas?: number; entrada: number };
   entrega?: { tipo: TipoEntrega | ""; valor: number };
+  /** Desconto dado no recebimento (cliente pagou a menos); reduz o valor final da venda. */
+  descontoRecebimento?: number;
   /** Valor cobrado pela criação de arte (layout). */
   criacao?: number;
   /** Data em que o cliente foi avisado pelo WhatsApp que o pedido está pronto (aguardando retirada). */
@@ -466,7 +468,7 @@ export const subtotal = (db: DB, l: LinhaOrc, forma?: FormaPagamento | "") => ro
     : precoUnit(db, l, forma) * (l.quant || 0));
 export const totalItens = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l, o.pagamento?.forma), 0));
 /** Total do orçamento = itens + valor da entrega + criação de arte. */
-export const totalOrc = (db: DB, o: Orcamento) => round2(totalItens(db, o) + (o.entrega?.valor || 0) + (o.criacao || 0));
+export const totalOrc = (db: DB, o: Orcamento) => round2(totalItens(db, o) + (o.entrega?.valor || 0) + (o.criacao || 0) - (o.descontoRecebimento || 0));
 /** Saldo a pagar = total - valor de entrada (nunca negativo). */
 export const saldoOrc = (db: DB, o: Orcamento) => round2(Math.max(0, totalOrc(db, o) - (o.pagamento?.entrada || 0)));
 export const round2 = (n: number) => Math.round(n * 100) / 100;
