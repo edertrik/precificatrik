@@ -48,10 +48,10 @@ use the editor.
 - Quote profitability (src/lib/rentabilidade.ts) is screen-only and never changes prices or the PDF; sale-based margin is an opt-in empresa flag so existing prices stay unchanged.
 - Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
 - Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.
-- Process price is the sole direct process cost; stored stage times and hourly rates do not enter custoLinha, while apropriada expenses stay excluded from fixed allocation; why: avoid charging labour twice.
+- Process price is the sole direct process cost; stored stage times and hourly rates never enter custoLinha; why: avoid charging labour twice.
 - Initialize catalog updates once before hydration completes; after the spreadsheet migration, never refill the old starter catalog. Excel imports preserve IDs, blank prices and unmatched items and use row order; why: price edits and future additions must survive reloads.
 - Version product-list cleanup independently of other catalog migrations; why: replacing products must preserve material, finish and process records and retained product IDs.
-- Hourly labour rate can be derived (empresa.valorHoraAutomatico): fixed expenses flagged apropriada + equipment depreciation (empresa.equipamentos) divided by empresa.horasProdutivas; why: the same costs must not also enter the revenue-based fixed allocation.
+- No hourly labour: salaries sit in fixed-cost allocation (semHoraVersao migration); tax/card-fee fixed expenses are excluded; why: avoid double/under-counting.
 - Process prices live in Itens > Processos; fixed-cost allocation is derived only from Financeiro fixed expenses; why: one source of truth avoids duplicated cost entry.
 - Installation selected as delivery uses the existing entrega.valor charge with an installation-specific input label; why: preserve saved quotes and include the service once in totals and customer documents.
 
@@ -62,3 +62,5 @@ use the editor.
 - Quote options link to products only: materials, processes and finishes each filter by their own `produtos` list (category fallback when empty); why: chained material→process→finish links were confusing to maintain.
 - CRM leads live in the local store (DB.leads) with fixed stages ETAPAS_CRM; why: same browser-local v1 as the rest of the app.
 - Order progress (rascunho→enviado→aprovado→produção→pronto→entregue→finalizado) is derived from status, producaoEm, avisadoEm, entregueEm and pago in src/components/etapas-pedido.tsx; why: one shared stepper for Orçamentos and Pedidos, payment stays its own column.
+
+- Suggested prices come only from composicaoPreco (volume discount, then line minimum); why: breakdown must match charged price.
