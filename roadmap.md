@@ -94,3 +94,9 @@
 
 # Documentos únicos nos contatos
 - [x] Impedir CPF/CNPJ repetidos e carregar o cadastro existente em Clientes, Orçamentos e Financeiro; testar criação, edição e reutilização.
+
+# Painel gerencial
+- [x] Criar filtros por dia, semana, mês, trimestre e ano com navegação entre períodos.
+- [x] Reunir indicadores de vendas, pedidos, recebimentos e contas em aberto usando as datas corretas.
+- [x] Adicionar evolução financeira, composição de despesas, funil comercial e central de vencimentos.
+- [x] Testar cálculos, navegação, leitura responsiva e persistência dos dados existentes.
