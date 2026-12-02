@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Search as SearchIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Field, Modal } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { buscarCNPJ, enderecoPessoa, uid, useDB, type Pessoa } from "@/lib/store";
 import { avisoContatoExistente, contatoPorDocumento, gravarContato } from "@/lib/contatos";
+import { preencherCEP, validarCEP, type DadosCEP } from "@/lib/cep";
+import { consultarEnderecoCEP } from "@/lib/cep.functions";
 
 const vazio = (): Pessoa => ({
   id: "", tipo: "cliente", pf: false, documento: "", nome: "", contato: "", telefone: "", email: "", endereco: "", observacoes: "",
@@ -25,9 +28,27 @@ export function preencherReceita(atual: Pessoa, r: DadosReceita): Pessoa {
   };
 }
 
-export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocumento }: {
-  p: Pessoa; set: (k: keyof Pessoa, v: string | boolean) => void; busy: boolean; buscar: () => void; tipoSelect?: boolean; verificarDocumento?: () => void;
+export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocumento, aplicarCEP }: {
+  p: Pessoa; set: (k: keyof Pessoa, v: string | boolean) => void; busy: boolean; buscar: () => void; tipoSelect?: boolean; verificarDocumento?: () => void; aplicarCEP: (dados: DadosCEP) => void;
 }) {
+  const [cepBusy, setCepBusy] = useState(false);
+  const consultar = useServerFn(consultarEnderecoCEP);
+  const consultaAtual = useRef(0);
+  useEffect(() => { consultaAtual.current += 1; setCepBusy(false); return () => { consultaAtual.current += 1; }; }, [p.id, p.documento, p.cep]);
+  const buscarCEP = async () => {
+    const tentativa = ++consultaAtual.current;
+    try {
+      const cep = validarCEP(p.cep ?? "");
+      setCepBusy(true);
+      const resultado = await consultar({ data: { cep } });
+      if (tentativa !== consultaAtual.current) return;
+      if (!resultado.dados) throw new Error(resultado.erro ?? "Não foi possível consultar o CEP.");
+      aplicarCEP(resultado.dados);
+      toast.success("Endereço preenchido pelo CEP");
+    } catch (e) {
+      if (tentativa === consultaAtual.current) toast.error(e instanceof Error ? e.message : "Não foi possível consultar o CEP.");
+    } finally { if (tentativa === consultaAtual.current) setCepBusy(false); }
+  };
   const txt = (k: keyof Pessoa, label: string, className?: string, type = "text") => (
     <Field label={label} {...(className ? { className } : {})}>
       <input className="field" type={type} value={(p[k] as string | undefined) ?? ""} onChange={(e) => set(k, e.target.value)} />
@@ -53,7 +74,7 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocume
         <div className="flex gap-2">
           <input aria-label={p.pf ? "CPF" : "CNPJ"} className="field min-w-0" value={p.documento} onChange={(e) => set("documento", e.target.value)} onBlur={verificarDocumento} />
           {!p.pf && (
-            <Button className="btn btn-ghost whitespace-nowrap" disabled={busy} onClick={buscar}>
+              <Button className="btn btn-ghost whitespace-nowrap" disabled={busy || cepBusy} onClick={buscar}>
               <SearchIcon size={14} />
               {busy ? "Buscando..." : "Buscar CNPJ"}
             </Button>
@@ -67,7 +88,14 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocume
       {txt("telefoneFixo", "Telefone fixo", undefined, "tel")}
       {txt("celular", "Celular", undefined, "tel")}
       {txt("email", "E-mail", "sm:col-span-2", "email")}
-      {txt("cep", "CEP")}
+      <Field label="CEP" className="sm:col-span-2">
+        <div className="flex gap-2">
+          <input aria-label="CEP" className="field min-w-0" inputMode="numeric" autoComplete="postal-code" maxLength={9} value={p.cep ?? ""} onChange={(e) => set("cep", e.target.value)} />
+          <Button type="button" variant="outline" className="shrink-0" disabled={cepBusy || busy} onClick={buscarCEP}>
+            <SearchIcon size={14} />{cepBusy ? "Consultando..." : "Consultar CEP"}
+          </Button>
+        </div>
+      </Field>
       {txt("logradouro", "Rua")}
       {txt("numero", "Número")}
       {txt("complemento", "Complemento")}
@@ -148,7 +176,7 @@ export function NovoClienteModal({
   return (
     <Modal open={open} onClose={onClose} title={`Cadastrar novo ${tipo}`} wide>
       <div className="grid gap-3 sm:grid-cols-2">
-        <CamposPessoa p={p} set={set} busy={busy} buscar={buscar} verificarDocumento={verificarDocumento} />
+        <CamposPessoa p={p} set={set} busy={busy} buscar={buscar} verificarDocumento={verificarDocumento} aplicarCEP={(dados) => setP((atual) => preencherCEP(atual, dados))} />
         {p.id && <p className="text-sm text-warning sm:col-span-2">{avisoContatoExistente(p)}</p>}
         <div className="flex justify-end gap-2 sm:col-span-2">
           <Button className="btn btn-ghost" onClick={onClose}>Cancelar</Button>

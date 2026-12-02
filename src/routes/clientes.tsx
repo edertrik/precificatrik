@@ -7,6 +7,7 @@ import { camposBuscaPessoa, buscarCNPJ, enderecoPessoa, uid, update, useDB, type
 import { CamposPessoa, preencherReceita } from "@/components/cliente-form";
 import { avisoContatoExistente, contatoPorDocumento, gravarContato } from "@/lib/contatos";
 import { Button } from "@/components/ui/button";
+import { preencherCEP } from "@/lib/cep";
 
 export const Route = createFileRoute("/clientes")({
   head: () => ({
@@ -104,7 +105,7 @@ function Clientes() {
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.id ? "Editar cadastro" : "Novo cadastro"} wide>
         {edit && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <CamposPessoa p={edit} set={set} busy={busy} buscar={cnpj} tipoSelect verificarDocumento={verificarDocumento} />
+            <CamposPessoa p={edit} set={set} busy={busy} buscar={cnpj} tipoSelect verificarDocumento={verificarDocumento} aplicarCEP={(dados) => setEdit((atual) => atual ? preencherCEP(atual, dados) : atual)} />
             <div className="flex justify-end gap-2 sm:col-span-2">
               <button className="btn btn-ghost" onClick={() => setEdit(null)}>Cancelar</button>
               <Button onClick={salvar}>Salvar</Button>
