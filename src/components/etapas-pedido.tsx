@@ -5,10 +5,10 @@ import { update, type Orcamento } from "@/lib/store";
 type Etapa = { k: string; label: string; icon: LucideIcon };
 export const ETAPAS_PEDIDO: Etapa[] = [
   { k: "rascunho", label: "Salvo (rascunho)", icon: FilePen },
-  { k: "enviado", label: "Enviado ao cliente", icon: Send },
+  { k: "enviado", label: "Aguardando", icon: Send },
   { k: "aprovado", label: "Aprovado", icon: ThumbsUp },
   { k: "producao", label: "Em produção", icon: Factory },
-  { k: "pronto", label: "Pronto / aguardando retirada", icon: PackageCheck },
+  { k: "pronto", label: "Aguardando retirada", icon: PackageCheck },
   { k: "entregue", label: "Entregue", icon: Truck },
   { k: "finalizado", label: "Finalizado (entregue e pago)", icon: CheckCircle2 },
 ];
