@@ -20,7 +20,7 @@ export function DiagnosticoMarkup() {
       {d.duplicadas.length > 0 && (
         <div role="alert" className="mt-3 flex gap-2 rounded-md border border-destructive/50 bg-background p-2 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
-          <span>Possível cobrança em dobro: {d.duplicadas.map((c) => `${c.descricao} (${brl(c.valor)})`).join(", ")} estão nas despesas fixas e o imposto/taxa de cartão já entra no preço pelas Configurações. Considere zerar ou remover essas despesas fixas.</span>
+          <span>Fora do rateio para não cobrar em dobro: {d.duplicadas.map((c) => `${c.descricao} (${brl(c.valor)})`).join(", ")} estão nas despesas fixas, mas o sistema não as soma no custo fixo porque o imposto e a taxa de cartão já entram no preço como percentual.</span>
         </div>
       )}
     </section>

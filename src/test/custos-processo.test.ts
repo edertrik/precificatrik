@@ -12,8 +12,8 @@ describe("custos por processo", () => {
     expect(e.corte).toBeCloseTo(5); expect(e.impressao).toBeCloseTo(10); expect(e.acabamento).toBeCloseTo(15);
     expect(custoLinha(db, l)).toBe(custoLinha(db0, l));
   });
-  it("folha marcada como apropriada sai do rateio fixo", () => {
+  it("salários entram no rateio fixo (sem hora de funcionário)", () => {
     const db = { ...seed(), contas: [{ id: "a", descricao: "Salários", fornecedorId: "", parcelas: [], centro: "fixa" as const, valorMensal: 6000, apropriada: true }, { id: "b", descricao: "Aluguel", fornecedorId: "", parcelas: [], centro: "fixa" as const, valorMensal: 2000 }] };
-    expect(despesasFixasMensais(db)).toBe(2000);
+    expect(despesasFixasMensais(db)).toBe(8000);
   });
 });

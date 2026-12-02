@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { baixarPdfOrcamento } from "@/lib/pdf-orcamento";
+import { ComposicaoPreco } from "@/components/composicao-preco";
 import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, compactarLayouts, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
@@ -261,6 +262,7 @@ function Editor() {
                     <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}
                       value={l.precoManual !== undefined ? Math.round(l.precoManual * 100) / 100 : precoBase(db, l, pag.forma)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
                     <p className="mt-0.5 text-[11px] text-muted-foreground">{cobraPorM2(db, l) ? "por m²" : "por unidade"}{l.precoManual !== undefined && !l.congelado && <> · <button type="button" className="underline" onClick={() => setLinha(l.id, { precoManual: undefined })}>sugerido {brl(precoBase(db, { ...l, precoManual: undefined }, pag.forma))}</button></>}</p>
+                    <ComposicaoPreco linha={l} forma={pag.forma} />
                   </td>
                   <td className="w-20 p-1"><input aria-label="Altura" className="field text-center" type="number" step="0.01" value={l.altura} onChange={(e) => setLinha(l.id, { altura: +e.target.value })} /></td>
                   <td className="pt-3 text-muted-foreground">x</td>

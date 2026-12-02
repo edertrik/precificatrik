@@ -12,7 +12,7 @@ describe("planilha TRIK-B", () => {
   });
   it("salários de produção ficam fora do rateio fixo e não duplica", () => {
     const d = importarTrikB(importarTrikB(base));
-    expect(despesasFixasMensais(d)).toBeCloseTo(16310 + 2175, 2);
+    expect(despesasFixasMensais(d)).toBeCloseTo(25735, 2) // salários de produção agora entram no custo fixo;
     expect(d.contas.filter((c) => c.descricao === "Aluguel")).toHaveLength(1);
   });
 });

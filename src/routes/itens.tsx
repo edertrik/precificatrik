@@ -185,6 +185,7 @@ export function Itens() {
         {prod && (<div className="space-y-3">
           <Field label="Nome"><input className="field" value={prod.nome} onChange={(e) => setProd({ ...prod, nome: e.target.value })} /></Field>
           <div className="grid grid-cols-2 gap-3"><Extra v={prod} set={setProd} campos={["categoria", "descricao"]} /></div>
+          <Field label="Preço de mercado na sua cidade (R$ por m² ou unidade)"><input aria-label="Preço de mercado" className="field" type="number" min={0} step="0.01" value={prod.precoMercado ?? ""} onChange={(e) => { const { precoMercado: _p, ...rest } = prod; setProd(e.target.value === "" ? rest : { ...rest, precoMercado: Math.max(0, +e.target.value) }); }} /></Field>
           <Field label="Ícone"><div className="grid grid-cols-8 gap-2">{ICONES.map((i) => (
             <button key={i} type="button" onClick={() => setProd({ ...prod, icone: i })} className={`grid size-10 place-items-center rounded-lg border ${prod.icone === i ? "border-primary bg-secondary text-primary" : ""}`}><Icone name={i} /></button>
           ))}</div></Field>

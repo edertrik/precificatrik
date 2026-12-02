@@ -7,7 +7,7 @@ const base = { contas: [{ id: "a", descricao: "Aluguel", fornecedorId: "", parce
 describe("importação da planilha TRIK", () => {
   it("soma as despesas fixas da planilha (R$ 21.734,44) sem duplicar o aluguel", () => {
     const d = importarPlanilhaTrik(base);
-    expect(despesasFixasMensais(d)).toBeCloseTo(21734.44, 2);
+    expect(despesasFixasMensais(d)).toBeCloseTo(20484.44, 2);
     expect(d.contas.filter((c) => c.descricao === "Aluguel")).toHaveLength(1);
   });
   it("cadastra o ADS Branco a R$ 13 por m² e é idempotente", () => {

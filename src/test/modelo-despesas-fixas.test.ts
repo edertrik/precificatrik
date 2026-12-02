@@ -19,7 +19,7 @@ describe("modelo salvo de despesas fixas", () => {
   });
   it("soma R$ 21.734,44 e habilita o custo automático", () => {
     const db = aplicarModeloDespesasFixas(seed());
-    expect(despesasFixasMensais(db)).toBe(21734.44);
+    expect(despesasFixasMensais(db)).toBe(20484.44) // Simples, Receita Federal e taxa de cartão ficam fora (já são percentuais);
     expect(db.empresa.custoFixoAutomatico).toBe(true);
   });
   it("atualiza por nome sem duplicar, preservando parcelas, flags e outras contas", () => {

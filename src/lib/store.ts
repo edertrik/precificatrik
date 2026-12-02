@@ -45,7 +45,7 @@ export function enderecoPessoa(p: Pessoa): string {
   const s = [p.logradouro, p.numero, p.complemento, p.bairro, local, p.cep ? `CEP ${p.cep}` : ""].filter(Boolean).join(", ");
   return s || p.endereco;
 }
-export type Produto = { id: string; nome: string; icone: string } & CadastroExtra;
+export type Produto = { id: string; nome: string; icone: string; /** Preço praticado no mercado (por m² ou unidade), só para comparação. */ precoMercado?: number } & CadastroExtra;
 export type Material = {
   /** Processos em que o material aparece; vazio = todos. */
   processos?: string[];
@@ -175,6 +175,10 @@ export type Empresa = {
   /** Horas produtivas por mês; com valorHoraAutomatico, valor da hora = (despesas apropriadas + depreciação) / horas. */
   horasProdutivas?: number;
   valorHoraAutomatico?: boolean;
+  /** Valor mínimo cobrado por linha do orçamento (R$). */
+  precoMinimoItem?: number;
+  /** Desconto progressivo pela área total da linha (m²). */
+  descontosVolume?: { acimaM2: number; percentual: number }[];
 };
 
 export const ETAPAS_CRM = ["Contato", "Criação de Arte", "Aprovação", "Produção", "Pronto"] as const;
@@ -200,6 +204,8 @@ export type DB = {
   /** Limpeza única da lista de produtos, independente dos demais cadastros. */
   produtosListaVersao?: number;
   custosSimplificadosVersao?: number;
+  /** Remoção única da hora de funcionário: salários voltam ao custo fixo. */
+  semHoraVersao?: number;
   modeloDespesasFixasVersao?: number;
   listaPlanilhaVersao?: number;
   listaExclusaoVersao?: number;
@@ -311,7 +317,7 @@ const serverSnap = seed("2026-01-01");
 
 function inicializarDados(parsed: DB): DB {
   const catalogo = parsed.listaPlanilhaVersao === 1 ? parsed : somenteLista(importarCatalogo(parsed));
-  const migrado = inicializarNumeracaoOrcamentos(aplicarVinculos(excluirForaDaLista(inicializarListaAtualizada(inicializarModeloDespesasFixas(aplicarCustosSimplificados({ ...catalogo, tema: normalizeTheme(parsed.tema) }))))));
+  const migrado = inicializarNumeracaoOrcamentos(aplicarVinculos(excluirForaDaLista(inicializarListaAtualizada(removerHoraFuncionario(inicializarModeloDespesasFixas(aplicarCustosSimplificados({ ...catalogo, tema: normalizeTheme(parsed.tema) })))))));
   return sincronizarCustos(migrado);
 }
 
@@ -364,8 +370,24 @@ export function aplicarCustosSimplificados(db: DB): DB {
 /** Imposto sobre a venda: somente o campo "Simples Nacional (%)" das Configurações. */
 export const percentualImposto = (db: DB) => Math.max(0, db.impostos.find((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional")?.percentual ?? 0) / 100;
 export const taxaCredito = (db: DB, forma?: FormaPagamento | "") => forma === "Cartão de crédito" ? Math.max(0, db.empresa.taxasPagamento?.[forma] ?? 0) : 0;
+const normTxt = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** Despesa fixa que é imposto ou taxa de cartão: já cobrada como percentual da venda, fica fora do rateio. */
+export const despesaDeImposto = (descricao: string) => /simples|receita federal|imposto|\bdas\b|taxa de cartao|maquininha/.test(normTxt(descricao));
+/** Todas as despesas fixas (salários incluídos), exceto impostos e taxa de cartão já cobrados em percentual. */
 export const despesasFixasMensais = (db: DB) => round2(db.contas.reduce((s, c) =>
-  s + (c.centro === "fixa" && !c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
+  s + (c.centro === "fixa" && !despesaDeImposto(c.descricao) ? Math.max(0, c.valorMensal || 0) : 0), 0));
+
+/** Remove a hora de funcionário uma única vez: despesas marcadas como mão de obra voltam ao custo fixo. */
+export function removerHoraFuncionario(db: DB): DB {
+  if (db.semHoraVersao === 1) return db;
+  const dep = depreciacaoMensal(db);
+  const contas = db.contas.map((c) => {
+    if (!c.apropriada) return c;
+    const { apropriada: _a, ...rest } = c;
+    return /deprecia/i.test(c.descricao) && !(c.valorMensal || 0) && dep > 0 ? { ...rest, valorMensal: dep } : rest;
+  });
+  return { ...db, semHoraVersao: 1, contas, empresa: { ...db.empresa, valorHoraAutomatico: false, custoFixoAutomatico: true } };
+}
 
 export const depreciacaoEquip = (e: Equipamento) => e.vidaUtilMeses > 0 ? Math.max(0, e.valorCompra - e.residual) / e.vidaUtilMeses : 0;
 export const depreciacaoMensal = (db: DB) => round2((db.empresa.equipamentos ?? []).reduce((s, e) => s + depreciacaoEquip(e), 0));
@@ -377,9 +399,7 @@ export function valorHoraCalculado(db: DB): number | null {
 }
 
 function sincronizarCustos(db: DB): DB {
-  let empresa = db.empresa.custoFixoAutomatico ? { ...db.empresa, custoFixoMensal: despesasFixasMensais(db) } : db.empresa;
-  const vh = empresa.valorHoraAutomatico ? valorHoraCalculado(db) : null;
-  if (vh !== null) empresa = { ...empresa, valorHora: vh };
+  const empresa = db.empresa.custoFixoAutomatico ? { ...db.empresa, custoFixoMensal: despesasFixasMensais(db) } : db.empresa;
   return empresa === db.empresa ? db : { ...db, empresa };
 }
 
@@ -444,9 +464,41 @@ export function precoBase(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""): num
 export function precoUnit(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""): number {
   if (l.congelado) return l.congelado.preco;
   if (l.precoManual !== undefined) return round2(l.precoManual * (cobraPorM2(db, l) ? areaLinha(l) : 1));
+  return composicaoPreco(db, l, forma).precoUnit;
+}
+
+/** Desconto progressivo (fração) pela área total da linha; só em itens por m². */
+export function descontoVolume(db: DB, l: LinhaOrc): number {
+  if (!cobraPorM2(db, l)) return 0;
+  const total = areaLinha(l) * (l.quant || 0);
+  const faixa = (db.empresa.descontosVolume ?? []).filter((f) => f.acimaM2 > 0 && total >= f.acimaM2).sort((a, b) => b.acimaM2 - a.acimaM2)[0];
+  return faixa ? Math.min(0.9, Math.max(0, faixa.percentual) / 100) : 0;
+}
+
+/** Composição do preço sugerido de uma linha, para conferência na tela. */
+export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | "") {
+  const area = cobraPorM2(db, l) ? areaLinha(l) : 1;
+  let material = 0;
+  for (const id of materiaisLinha(l)) {
+    const mat = db.materiais.find((m) => m.id === id);
+    if (mat) material += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (1 + Math.max(0, mat.perda ?? 0) / 100);
+  }
   const custo = custoLinha(db, l);
-  const imp = percentualImposto(db) * 100;
-  const deducoes = imp / 100 + percentualCustoFixo(db) + percentualVariaveis(db) + taxaCredito(db, forma) / 100;
+  const proc = db.processos.find((p) => p.id === l.processoId);
+  const processo = proc ? (proc.unidade === "m2" ? proc.preco * area : proc.preco) : 0;
+  const pImposto = percentualImposto(db), pFixo = percentualCustoFixo(db), pVariaveis = percentualVariaveis(db), pCartao = taxaCredito(db, forma) / 100;
+  const precoCalc = precoCalculado(db, custo, pImposto + pFixo + pVariaveis + pCartao);
+  const pDesconto = descontoVolume(db, l);
+  const comDesconto = round2(precoCalc * (1 - pDesconto));
+  const minimo = Math.max(0, db.empresa.precoMinimoItem || 0);
+  const minimoUnit = minimo > 0 && l.quant > 0 ? round2(minimo / l.quant) : 0;
+  const minimoAplicado = custo > 0 && minimoUnit > comDesconto;
+  return { material: round2(material), processo: round2(processo), acabamento: round2(custo - material - processo), custo: round2(custo),
+    pImposto, pFixo, pVariaveis, pCartao, margem: db.empresa.margem, margemSobreVenda: !!db.empresa.margemSobreVenda,
+    precoCalculado: precoCalc, pDesconto, minimoAplicado, precoUnit: minimoAplicado ? minimoUnit : comDesconto };
+}
+
+function precoCalculado(db: DB, custo: number, deducoes: number): number {
   if (db.empresa.margemSobreVenda) {
     const total = deducoes + db.empresa.margem / 100;
     if (total < 1) return round2(custo / (1 - total));

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Plus, Trash2, Search } from "lucide-react";
+import { Check, Trash2, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -120,34 +120,22 @@ function Config() {
             <Field label="Faturamento previsto mensal (R$)"><input className="field" type="number" min={0} step="0.01" value={e.faturamentoPrevistoMensal ?? 0} onChange={(x) => setE("faturamentoPrevistoMensal", Math.max(0, +x.target.value))} /></Field>
             <div className="col-span-2 text-sm text-muted-foreground">Custo fixo sobre as vendas: {(custoPercentual * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%</div>
             {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">Informe um faturamento previsto maior que o custo fixo, com espaço para os impostos; o rateio ainda não está aplicado aos preços.</p>}
+            <h3 className="col-span-2 mt-2 text-sm font-semibold">Proteções do preço</h3>
+            <Field label="Valor mínimo por item (R$)"><input aria-label="Valor mínimo por item" className="field" type="number" min={0} step="0.01" value={e.precoMinimoItem ?? 0} onChange={(x) => setE("precoMinimoItem", Math.max(0, +x.target.value))} /></Field>
+            <div />
+            <p className="col-span-2 -mt-2 text-xs text-muted-foreground">Desconto por volume (itens por m²): a partir da área total do item.</p>
+            {[0, 1, 2].map((i) => { const f = e.descontosVolume?.[i] ?? { acimaM2: 0, percentual: 0 };
+              const set = (k: "acimaM2" | "percentual", v: number) => update((d) => { const l = [...(d.empresa.descontosVolume ?? [])]; while (l.length <= i) l.push({ acimaM2: 0, percentual: 0 }); l[i] = { ...(l[i] ?? f), [k]: Math.max(0, v) }; return { ...d, empresa: { ...d.empresa, descontosVolume: l } }; });
+              return <div key={i} className="col-span-2 grid grid-cols-2 gap-3">
+                <Field label={`Faixa ${i + 1}: a partir de (m²)`}><input className="field" type="number" min={0} step="0.1" value={f.acimaM2} onChange={(x) => set("acimaM2", +x.target.value)} /></Field>
+                <Field label="Desconto (%)"><input className="field" type="number" min={0} max={90} step="0.5" value={f.percentual} onChange={(x) => set("percentual", +x.target.value)} /></Field>
+              </div>; })}
+            <p className="col-span-2 text-xs text-muted-foreground">Salários, encargos e pró-labore entram no custo fixo do Financeiro; não há cobrança por hora de funcionário.</p>
             <div className="col-span-2"><DiagnosticoMarkup /></div>
           </div>
-          <Lista titulo="Funcionários" campo="custoHora" rotulo="R$/hora" itens={db.funcionarios.map((i) => ({ id: i.id, nome: i.nome, valor: i.custoHora }))}
-            onAdd={() => update((d) => ({ ...d, funcionarios: [...d.funcionarios, { id: uid(), nome: "Novo funcionário", custoHora: 0 }] }))}
-            onChange={(id, nome, valor) => update((d) => ({ ...d, funcionarios: d.funcionarios.map((i) => (i.id === id ? { ...i, nome, custoHora: valor } : i)) }))}
-            onDel={(id) => update((d) => ({ ...d, funcionarios: d.funcionarios.filter((i) => i.id !== id) }))} />
         </div>
       </div>
     </div>
   );
 }
 
-function Lista({ titulo, rotulo, itens, onAdd, onChange, onDel }: {
-  titulo: string; campo: string; rotulo: string; itens: { id: string; nome: string; valor: number }[];
-  onAdd: () => void; onChange: (id: string, nome: string, valor: number) => void; onDel: (id: string) => void;
-}) {
-  return (
-    <div className="card-glow p-5">
-      <div className="mb-2 flex items-center justify-between"><h2 className="font-semibold">{titulo}</h2>
-        <Button className="btn btn-ghost py-1 text-xs" onClick={onAdd}><Plus size={14} />Adicionar</Button></div>
-      {itens.map((i) => (
-        <div key={i.id} className="mb-2 flex items-center gap-2">
-          <input className="field" value={i.nome} onChange={(x) => onChange(i.id, x.target.value, i.valor)} />
-          <input className="field w-28" type="number" value={i.valor} onChange={(x) => onChange(i.id, i.nome, +x.target.value)} />
-          <span className="w-16 text-xs text-muted-foreground">{rotulo}</span>
-          <Button className="btn btn-danger px-2" aria-label="Excluir" onClick={() => onDel(i.id)}><Trash2 size={14} /></Button>
-        </div>
-      ))}
-    </div>
-  );
-}
