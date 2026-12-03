@@ -4,6 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { update, useDB, type Orcamento } from "@/lib/store";
 import { enviarAvisoPronto } from "@/lib/aviso-pronto";
+import { situacaoCobranca } from "@/lib/cobranca";
+import { Button } from "@/components/ui/button";
 
 type Etapa = { k: string; label: string; icon: LucideIcon };
 export const ETAPAS_PEDIDO: Etapa[] = [
@@ -44,7 +46,8 @@ function marcar(id: string, idx: number) {
 
 export function EtapasPedido({ o }: { o: Orcamento }) {
   const atual = etapaAtual(o);
-  const atualE = ETAPAS_PEDIDO[atual]!;
+  const atualE = ETAPAS_PEDIDO[atual];
+  const situacao = situacaoCobranca(o);
   const editavel = o.status === "aprovado";
   const db = useDB();
   const [perguntar, setPerguntar] = useState(false);
@@ -63,21 +66,21 @@ export function EtapasPedido({ o }: { o: Orcamento }) {
       {ETAPAS_PEDIDO.map((e, i) => {
         const feito = i < atual, ativo = i === atual;
         const I = o.status === "recusado" && i === 1 ? XCircle : e.icon;
-        const cor = o.status === "recusado" && i === 1 ? "bg-destructive/15 text-destructive ring-1 ring-destructive" : ativo ? (i === 6 ? "bg-success text-white" : "bg-primary text-primary-foreground") : feito ? "bg-success/15 text-success" : "bg-muted text-muted-foreground/50";
+        const cor = o.status === "recusado" && i === 1 ? "bg-destructive/15 text-destructive ring-1 ring-destructive" : i === 5 && o.entregueEm && !o.pago ? (situacao === "cobrado" ? "bg-destructive/15 text-destructive ring-1 ring-destructive hover:bg-destructive/25 hover:text-destructive" : "bg-warning/20 text-warning ring-1 ring-warning hover:bg-warning/30 hover:text-warning") : ativo ? (o.pago ? "bg-success/20 text-success ring-1 ring-success" : "bg-primary text-primary-foreground") : feito ? "bg-success/15 text-success" : "bg-muted text-muted-foreground/50";
         const podeClicar = editavel && i >= 2 && i <= 5;
         const titulo = `${e.label}${podeClicar ? " — clique para marcar" : ""}`;
         return (
           <span key={e.k} className="flex items-center gap-1">
             {i > 0 && <span className={`h-0.5 w-2 ${i <= atual ? "bg-success" : "bg-muted"}`} />}
-            <button type="button" title={titulo} aria-label={titulo} disabled={!podeClicar} onClick={() => clicar(i)}
+            <Button variant="ghost" size="icon" type="button" title={titulo} aria-label={titulo} disabled={!podeClicar} onClick={() => clicar(i)}
               className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${cor} ${podeClicar ? "cursor-pointer hover:ring-2 hover:ring-primary/50" : "cursor-default"}`}>
               <I size={13} />
-              {feito && <Check size={8} className="absolute -right-0.5 -top-0.5 rounded-full bg-success text-white" />}
-            </button>
+              {feito && <Check size={8} className="absolute -right-0.5 -top-0.5 rounded-full bg-success/20 text-success" />}
+            </Button>
           </span>
         );
       })}
-      <span className="ml-2 whitespace-nowrap text-xs font-semibold">{o.status === "recusado" ? "Recusado" : atualE.label.split(" (")[0]}</span>
+      <span className="ml-2 whitespace-nowrap text-xs font-semibold">{o.status === "recusado" ? "Recusado" : atualE?.label.split(" (")[0]}</span>
       {perguntar && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Avisar cliente">
           <div className="w-full max-w-sm rounded-lg bg-card p-5 text-card-foreground shadow-lg">

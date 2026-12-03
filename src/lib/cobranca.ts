@@ -1,5 +1,17 @@
 import { brl, materiaisLinha, saldoOrc, totalOrc, type DB, type Orcamento } from "./store";
 
+export const chavePixCobranca = (db: DB): string => db.empresa.cnpj.trim() || "27.701.458/0001-24";
+
+export function situacaoCobranca(o: Orcamento): "pago" | "cobrado" | "entregue" | "aberto" {
+  if (o.pago) return "pago";
+  if (o.cobradoEm) return "cobrado";
+  return o.entregueEm ? "entregue" : "aberto";
+}
+
+export function registrarCobranca(db: DB, id: string, em: string): DB {
+  return { ...db, orcamentos: db.orcamentos.map((o) => o.id === id && !o.pago ? { ...o, cobradoEm: em } : o) };
+}
+
 /** Texto da cobrança de um pedido aprovado, sem alterar sua situação de pagamento. */
 export function mensagemCobranca(db: DB, o: Orcamento): string {
   const cli = db.pessoas.find((p) => p.id === o.clienteId);
@@ -24,8 +36,9 @@ export function mensagemCobranca(db: DB, o: Orcamento): string {
   }
   linhas.push("", `*Valor do pedido: ${brl(total)}*`);
   if (entrada > 0) linhas.push(`Entrada já paga: ${brl(entrada)}`, `*Saldo a pagar: ${brl(saldo)}*`);
+  linhas.push(`Forma de pagamento: ${forma}`);
+  if (o.pagamento?.forma === "Pix") linhas.push(`Chave PIX (CNPJ): ${chavePixCobranca(db)}`);
   linhas.push(
-    `Forma de pagamento: ${forma}`,
     "",
     "Aguardamos o seu pagamento. Assim que tiver feito o pagamento, envie o comprovante para darmos baixa no pedido.",
     "Caso já tenha pago, por favor desconsidere esta mensagem.",

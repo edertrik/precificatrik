@@ -1,4 +1,7 @@
 # Melhorias das configurações
+## Sinalização de entrega e cobrança
+- [x] Entrega não paga amarela, cobrança pendente vermelha e pagamento verde, persistidos e verificados.
+- [x] Chave PIX CNPJ abaixo da forma de pagamento na cobrança, com fallback informado.
 - [x] Corrigir e verificar consulta por CNPJ nos cadastros de clientes, fornecedores e empresa.
 - [x] Completar identidade e endereço da empresa, preservando dados existentes.
 - [x] Incluir identidade, logo e dados completos no PDF de orçamento.

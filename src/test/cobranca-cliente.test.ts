@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { enviarCobranca, mensagemCobranca } from "@/lib/cobranca";
+import { chavePixCobranca, enviarCobranca, mensagemCobranca, registrarCobranca, situacaoCobranca } from "@/lib/cobranca";
 import type { DB, Orcamento } from "@/lib/store";
 
 const db = (): DB => ({
@@ -21,6 +21,36 @@ const pedido = (extra: Partial<Orcamento> = {}): Orcamento => ({
 afterEach(() => vi.restoreAllMocks());
 
 describe("cobrança do cliente", () => {
+  it("usa a chave CNPJ 27.701.458/0001-24 quando a empresa não tem CNPJ", () => {
+    expect(chavePixCobranca(db())).toBe("27.701.458/0001-24");
+  });
+
+  it("prioriza o CNPJ cadastrado pela empresa", () => {
+    const dados = db();
+    dados.empresa.cnpj = "12.345.678/0001-90";
+    expect(chavePixCobranca(dados)).toBe("12.345.678/0001-90");
+  });
+
+  it("identifica entrega ainda não paga", () => {
+    expect(situacaoCobranca(pedido({ entregueEm: "2026-12-03" }))).toBe("entregue");
+  });
+
+  it("registra a cobrança sem dar baixa e mantém o aviso depois da entrega", () => {
+    const dados = db();
+    dados.orcamentos = [pedido({ entregueEm: "2026-12-03" })];
+    const resultado = registrarCobranca(dados, "o1", "2026-12-03T22:32:00Z");
+    const o = resultado.orcamentos[0];
+    if (!o) throw new Error("Pedido não encontrado");
+    expect(o.cobradoEm).toBe("2026-12-03T22:32:00Z");
+    expect(o.pago).toBe(false);
+    expect(situacaoCobranca(o)).toBe("cobrado");
+    expect(dados.orcamentos[0]?.cobradoEm).toBeUndefined();
+  });
+
+  it("pagamento confirmado prevalece sobre entrega e cobrança pendente", () => {
+    expect(situacaoCobranca(pedido({ entregueEm: "2026-12-03", cobradoEm: "2026-12-03", pago: true }))).toBe("pago");
+  });
+
   it("informa pedido, serviço, itens, valor, forma de pagamento e comprovante", () => {
     const texto = mensagemCobranca(db(), pedido());
     expect(texto).toContain("Sync Studio de Dança");
@@ -51,7 +81,9 @@ describe("cobrança do cliente", () => {
   it("não abre cobrança sem telefone", () => {
     const abrir = vi.spyOn(window, "open").mockImplementation(() => null);
     const semTelefone = db();
-    semTelefone.pessoas[0]!.telefone = "";
+    const cliente = semTelefone.pessoas[0];
+    if (!cliente) throw new Error("Cliente não encontrado");
+    cliente.telefone = "";
     expect(enviarCobranca(semTelefone, pedido())).toBe(false);
     expect(abrir).not.toHaveBeenCalled();
   });

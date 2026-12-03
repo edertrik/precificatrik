@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { enviarCobranca } from "@/lib/cobranca";
+import { enviarCobranca, registrarCobranca, situacaoCobranca } from "@/lib/cobranca";
+import { Button } from "@/components/ui/button";
 import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
 import { Th, useOrdem } from "@/components/ordenar";
 import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
@@ -52,7 +53,10 @@ function Pedidos() {
     setPag(null);
   };
   const cobrar = (o: Orcamento) => {
-    if (enviarCobranca(db, o)) toast.success(`Cobrança do pedido #${o.numero} aberta no WhatsApp — confira e envie`);
+    if (enviarCobranca(db, o)) {
+      update((d) => registrarCobranca(d, o.id, new Date().toISOString()));
+      toast.success(`Cobrança do pedido #${o.numero} aberta no WhatsApp — confira e envie`);
+    }
     else toast.error("Cadastre o WhatsApp do cliente para enviar a cobrança.");
   };
   const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
@@ -71,12 +75,12 @@ function Pedidos() {
               <tr key={o.id}>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
                 <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
-                <td><EtapasPedido o={o} /></td><td>{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone="warning">{o.pagamento?.entrada ? `Pago ${brl(o.pagamento.entrada)}` : "A receber"}</Badge>}{!!o.descontoRecebimento && <div className="mt-1 text-xs text-muted-foreground">Desconto {brl(o.descontoRecebimento)}</div>}</td>
+                <td><EtapasPedido o={o} /></td><td>{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone={o.cobradoEm ? "danger" : "warning"}>{o.cobradoEm ? "Cobrado · A receber" : o.pagamento?.entrada ? `Pago ${brl(o.pagamento.entrada)}` : "A receber"}</Badge>}{!!o.descontoRecebimento && <div className="mt-1 text-xs text-muted-foreground">Desconto {brl(o.descontoRecebimento)}</div>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
                 <td className="text-right">{!o.pago && <div className="flex flex-col items-end gap-1">
-                  <button className="btn btn-primary py-1 text-xs" onClick={() => confirmar(o)}>Confirmar pagamento</button>
-                  <button className="btn btn-ghost py-1 text-xs" title="Abre a cobrança pronta no WhatsApp do cliente" onClick={() => cobrar(o)}><MessageCircle size={14} />Cobrar</button>
-                </div>}</td>
+                  <Button size="sm" onClick={() => confirmar(o)}>Confirmar pagamento</Button>
+                  <Button variant="ghost" size="sm" className={situacaoCobranca(o) === "cobrado" ? "bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive" : ""} title="Abre a cobrança pronta no WhatsApp do cliente" onClick={() => cobrar(o)}><MessageCircle size={14} />Cobrar</Button>
+                </div>}{o.pago && <MessageCircle size={16} className="ml-auto text-success" aria-label="Cobrança quitada" />}</td>
               </tr>
             ))}
             {!lista.length && <tr><td colSpan={7} className="text-center text-muted-foreground">Nenhum pedido.</td></tr>}

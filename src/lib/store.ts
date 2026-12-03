@@ -115,6 +115,8 @@ export type Orcamento = {
   producaoEm?: string;
   /** Data em que o pedido foi entregue/retirado. */
   entregueEm?: string;
+  /** Última abertura da cobrança no WhatsApp; não confirma pagamento. */
+  cobradoEm?: string;
   decisao?: { status: "aprovado" | "recusado"; em: string; nome: string; comentario?: string | undefined };
 };
 export const FORMAS_PAGAMENTO = ["Dinheiro", "Pix", "Cartão de crédito", "Cartão de débito", "Depósito", "Permuta", "Cheque", "Boleto à vista", "Boleto parcelado"] as const;
