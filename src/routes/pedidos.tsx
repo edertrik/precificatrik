@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { MessageCircle } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { enviarCobranca } from "@/lib/cobranca";
 import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
 import { Th, useOrdem } from "@/components/ordenar";
 import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
@@ -49,6 +51,10 @@ function Pedidos() {
     toast.success(restante > 0 && !desconto ? `Pagamento parcial salvo — falta ${brl(restante)}` : "Pagamento confirmado — lançado no financeiro");
     setPag(null);
   };
+  const cobrar = (o: Orcamento) => {
+    if (enviarCobranca(db, o)) toast.success(`Cobrança do pedido #${o.numero} aberta no WhatsApp — confira e envie`);
+    else toast.error("Cadastre o WhatsApp do cliente para enviar a cobrança.");
+  };
   const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
   return (
     <div>
@@ -67,7 +73,10 @@ function Pedidos() {
                 <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
                 <td><EtapasPedido o={o} /></td><td>{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone="warning">{o.pagamento?.entrada ? `Pago ${brl(o.pagamento.entrada)}` : "A receber"}</Badge>}{!!o.descontoRecebimento && <div className="mt-1 text-xs text-muted-foreground">Desconto {brl(o.descontoRecebimento)}</div>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
-                <td className="text-right">{!o.pago && <button className="btn btn-primary py-1 text-xs" onClick={() => confirmar(o)}>Confirmar pagamento</button>}</td>
+                <td className="text-right">{!o.pago && <div className="flex flex-col items-end gap-1">
+                  <button className="btn btn-primary py-1 text-xs" onClick={() => confirmar(o)}>Confirmar pagamento</button>
+                  <button className="btn btn-ghost py-1 text-xs" title="Abre a cobrança pronta no WhatsApp do cliente" onClick={() => cobrar(o)}><MessageCircle size={14} />Cobrar</button>
+                </div>}</td>
               </tr>
             ))}
             {!lista.length && <tr><td colSpan={7} className="text-center text-muted-foreground">Nenhum pedido.</td></tr>}
