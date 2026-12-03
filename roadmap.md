@@ -1,4 +1,7 @@
 # Melhorias das configurações
+## Layout de etapas e filtros dos pedidos
+- [x] Uniformizar ícones sem visto sobreposto em Orçamentos e Pedidos, preservando tamanho e cores.
+- [x] Substituir a seleção de pagamentos por botões A receber, Pagos e Todos e verificar nas telas.
 ## Sinalização de entrega e cobrança
 - [x] Entrega não paga amarela, cobrança pendente vermelha e pagamento verde, persistidos e verificados.
 - [x] Chave PIX CNPJ abaixo da forma de pagamento na cobrança, com fallback informado.

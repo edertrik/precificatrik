@@ -66,7 +66,11 @@ function Pedidos() {
       <div className="card-glow p-4">
         <div className="mb-3 flex flex-wrap gap-2">
           <Search value={q} onChange={setQ} placeholder="Buscar pedido ou cliente" />
-          <select className="field w-auto" value={f} onChange={(e) => setF(e.target.value)}><option value="abertos">A receber</option><option value="pagos">Pagos</option><option value="todos">Todos</option></select>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar por pagamento">
+            {[{ k: "abertos", label: "A receber" }, { k: "pagos", label: "Pagos" }, { k: "todos", label: "Todos" }].map((filtro) => (
+              <Button key={filtro.k} type="button" variant={f === filtro.k ? "default" : "outline"} aria-pressed={f === filtro.k} onClick={() => setF(filtro.k)}>{filtro.label}</Button>
+            ))}
+          </div>
         </div>
         <table className="tbl">
           <thead><tr><Th k="numero" o={ord}>Pedido</Th><Th k="cliente" o={ord}>Cliente</Th><Th k="data" o={ord}>Aprovado em</Th><Th k="etapa" o={ord}>Andamento</Th><Th k="situacao" o={ord}>Pagamento</Th><Th k="valor" o={ord} right>Valor</Th><th /></tr></thead>
