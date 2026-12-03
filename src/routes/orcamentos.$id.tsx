@@ -1,3 +1,4 @@
+import { enviarAvisoPronto } from "@/lib/aviso-pronto";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, Trash2, Plus, Printer, Download, CheckCircle2, MessageCircle, Save, Link2, Search as SearchIcon, UserPlus } from "lucide-react";
@@ -136,10 +137,9 @@ function Editor() {
     const o = { ...orc, avisadoEm: new Date().toISOString() };
     update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.id === o.id ? { ...x, avisadoEm: o.avisadoEm } : x)) }));
     setOrc(o);
-    const txt = `Olá${cliente?.nome ? ", " + cliente.nome : ""}! Seu pedido #${orc.numero} está pronto para retirada.`;
-    const tel = (cliente?.telefone ?? "").replace(/\D/g, "");
-    window.open(`https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(txt)}`, "_blank");
-    toast.success("Cliente avisado — pedido aguardando retirada");
+    const canal = enviarAvisoPronto(db, o);
+    if (canal === "nenhum") toast.error("Cliente sem WhatsApp ou e-mail cadastrado.");
+    else toast.success("Cliente avisado — pedido aguardando retirada");
   };
 
   const baixarPdf = async () => {

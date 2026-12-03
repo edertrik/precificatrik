@@ -1,6 +1,9 @@
 import { Check, CheckCircle2, Factory, FilePen, PackageCheck, Send, ThumbsUp, Truck, XCircle } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { update, type Orcamento } from "@/lib/store";
+import { useState } from "react";
+import { toast } from "sonner";
+import { update, useDB, type Orcamento } from "@/lib/store";
+import { enviarAvisoPronto } from "@/lib/aviso-pronto";
 
 type Etapa = { k: string; label: string; icon: LucideIcon };
 export const ETAPAS_PEDIDO: Etapa[] = [
@@ -43,6 +46,18 @@ export function EtapasPedido({ o }: { o: Orcamento }) {
   const atual = etapaAtual(o);
   const atualE = ETAPAS_PEDIDO[atual]!;
   const editavel = o.status === "aprovado";
+  const db = useDB();
+  const [perguntar, setPerguntar] = useState(false);
+  const clicar = (i: number) => {
+    marcar(o.id, i);
+    if (i === 4 && atual < 4) setPerguntar(true);
+  };
+  const avisar = () => {
+    setPerguntar(false);
+    const canal = enviarAvisoPronto(db, { ...o, avisadoEm: o.avisadoEm ?? "x" });
+    if (canal === "nenhum") toast.error("Cliente sem WhatsApp ou e-mail cadastrado.");
+    else toast.success(canal === "whatsapp" ? "Aviso aberto no WhatsApp" : "Aviso aberto no e-mail");
+  };
   return (
     <div className="flex items-center gap-1">
       {ETAPAS_PEDIDO.map((e, i) => {
@@ -54,7 +69,7 @@ export function EtapasPedido({ o }: { o: Orcamento }) {
         return (
           <span key={e.k} className="flex items-center gap-1">
             {i > 0 && <span className={`h-0.5 w-2 ${i <= atual ? "bg-success" : "bg-muted"}`} />}
-            <button type="button" title={titulo} aria-label={titulo} disabled={!podeClicar} onClick={() => marcar(o.id, i)}
+            <button type="button" title={titulo} aria-label={titulo} disabled={!podeClicar} onClick={() => clicar(i)}
               className={`relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${cor} ${podeClicar ? "cursor-pointer hover:ring-2 hover:ring-primary/50" : "cursor-default"}`}>
               <I size={13} />
               {feito && <Check size={8} className="absolute -right-0.5 -top-0.5 rounded-full bg-success text-white" />}
@@ -63,6 +78,18 @@ export function EtapasPedido({ o }: { o: Orcamento }) {
         );
       })}
       <span className="ml-2 whitespace-nowrap text-xs font-semibold">{o.status === "recusado" ? "Recusado" : atualE.label.split(" (")[0]}</span>
+      {perguntar && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-label="Avisar cliente">
+          <div className="w-full max-w-sm rounded-lg bg-card p-5 text-card-foreground shadow-lg">
+            <h3 className="text-base font-semibold">Quer avisar o cliente?</h3>
+            <p className="mt-2 text-sm text-muted-foreground">Vamos enviar pelo WhatsApp (ou e-mail, se não tiver telefone) que o pedido #{o.numero} está pronto para retirada, com valor, forma de pagamento, endereço e horário.</p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" className="btn btn-ghost" onClick={() => setPerguntar(false)}>Não</button>
+              <button type="button" className="btn btn-primary" onClick={avisar}>Sim, avisar</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

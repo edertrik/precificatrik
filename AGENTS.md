@@ -63,4 +63,4 @@ use the editor.
 - CRM leads live in the local store (DB.leads) with fixed stages ETAPAS_CRM; why: same browser-local v1 as the rest of the app.
 - Order progress (rascunho→enviado→aprovado→produção→pronto→entregue→finalizado) is derived from status, producaoEm, avisadoEm, entregueEm and pago in src/components/etapas-pedido.tsx; why: one shared stepper for Orçamentos and Pedidos, payment stays its own column.
 
-- Suggested prices come only from composicaoPreco (volume discount, then line minimum); why: breakdown must match charged price.
+- Suggested prices come only from composicaoPreco (volume discount, then line minimum); why: breakdown must match charged price.- "Pedido pronto" customer notices use src/lib/aviso-pronto.ts (WhatsApp first, e-mail fallback); why: stepper and quote screen must send the same message.
