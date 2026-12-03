@@ -48,6 +48,7 @@ use the editor.
 - Quote profitability (src/lib/rentabilidade.ts) is screen-only and never changes prices or the PDF; sale-based margin is an opt-in empresa flag so existing prices stay unchanged.
 - Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
 - Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.
+- "Terceiro" lines (ehTerceiro): material-only cost, regraTerceiro pricing, no fixed/Simples/variable allocation; why: outsourced work uses no own structure.
 - Process price is the sole direct process cost; stored stage times and hourly rates never enter custoLinha; why: avoid charging labour twice.
 - Initialize catalog updates once before hydration completes; after the spreadsheet migration, never refill the old starter catalog. Excel imports preserve IDs, blank prices and unmatched items and use row order; why: price edits and future additions must survive reloads.
 - Version product-list cleanup independently of other catalog migrations; why: replacing products must preserve material, finish and process records and retained product IDs.
@@ -63,4 +64,4 @@ use the editor.
 - CRM leads live in the local store (DB.leads) with fixed stages ETAPAS_CRM; why: same browser-local v1 as the rest of the app.
 - Order progress (rascunho→enviado→aprovado→produção→pronto→entregue→finalizado) is derived from status, producaoEm, avisadoEm, entregueEm and pago in src/components/etapas-pedido.tsx; why: one shared stepper for Orçamentos and Pedidos, payment stays its own column.
 
-- Pronto notices: src/lib/aviso-pronto.ts (WhatsApp, else e-mail); why: one shared message.
+- Pronto notices: src/lib/aviso-pronto.ts.

@@ -120,6 +120,10 @@ function Config() {
             <Field label="Faturamento previsto mensal (R$)"><input className="field" type="number" min={0} step="0.01" value={e.faturamentoPrevistoMensal ?? 0} onChange={(x) => setE("faturamentoPrevistoMensal", Math.max(0, +x.target.value))} /></Field>
             <div className="col-span-2 text-sm text-muted-foreground">Custo fixo sobre as vendas: {(custoPercentual * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%</div>
             {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">Informe um faturamento previsto maior que o custo fixo, com espaço para os impostos; o rateio ainda não está aplicado aos preços.</p>}
+            <h3 className="col-span-2 mt-2 text-sm font-semibold">Itens terceirizados (processo Terceiro)</h3>
+            <Field label="Margem sobre o custo do terceiro (%)"><input aria-label="Margem terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroMargem ?? 30} onChange={(x) => setE("terceiroMargem", Math.max(0, +x.target.value))} /></Field>
+            <Field label="Nota fiscal (%)"><input aria-label="Nota fiscal terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroNota ?? 10} onChange={(x) => setE("terceiroNota", Math.max(0, +x.target.value))} /></Field>
+            <Field label="Comissão (%)"><input aria-label="Comissão terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroComissao ?? 3} onChange={(x) => setE("terceiroComissao", Math.max(0, +x.target.value))} /></Field>
             <h3 className="col-span-2 mt-2 text-sm font-semibold">Proteções do preço</h3>
             <Field label="Valor mínimo por item (R$)"><input aria-label="Valor mínimo por item" className="field" type="number" min={0} step="0.01" value={e.precoMinimoItem ?? 0} onChange={(x) => setE("precoMinimoItem", Math.max(0, +x.target.value))} /></Field>
             <div />

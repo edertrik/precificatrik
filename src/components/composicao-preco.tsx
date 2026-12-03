@@ -25,12 +25,18 @@ export function ComposicaoPreco({ linha, forma }: { linha: LinhaOrc; forma?: For
       <PopoverContent className="w-80 text-sm" collisionPadding={12}>
         <h4 className="mb-2 font-semibold">Composição (por unidade)</h4>
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-          <dt>Material (com perda)</dt><dd className="text-right">{brl(c.material)}</dd>
-          <dt>Processo</dt><dd className="text-right">{brl(c.processo)}</dd>
+          {!c.terceiro && <><dt>Material (com perda)</dt><dd className="text-right">{brl(c.material)}</dd></>}
+          {c.terceiro ? <><dt>Material (preço do terceiro)</dt><dd className="text-right">{brl(c.material)}</dd></> : <></>}
+          {!c.terceiro && <><dt>Processo</dt><dd className="text-right">{brl(c.processo)}</dd></>}
           <dt>Acabamentos</dt><dd className="text-right">{brl(c.acabamento)}</dd>
           <dt className="font-semibold">Custo direto</dt><dd className="text-right font-semibold">{brl(c.custo)}</dd>
-          <dt>Custo fixo (salários incluídos)</dt><dd className="text-right">{pct(c.pFixo)}</dd>
-          <dt>Simples Nacional</dt><dd className="text-right">{pct(c.pImposto)}</dd>
+          {c.terceiro ? <>
+            <dt>Nota fiscal (terceirizado)</dt><dd className="text-right">{pct(c.pNota)}</dd>
+            <dt>Comissão</dt><dd className="text-right">{pct(c.pComissao)}</dd>
+          </> : <>
+            <dt>Custo fixo (salários incluídos)</dt><dd className="text-right">{pct(c.pFixo)}</dd>
+            <dt>Simples Nacional</dt><dd className="text-right">{pct(c.pImposto)}</dd>
+          </>}
           {c.pVariaveis > 0 && <><dt>Despesas variáveis</dt><dd className="text-right">{pct(c.pVariaveis)}</dd></>}
           {c.pCartao > 0 && <><dt>Taxa do cartão de crédito</dt><dd className="text-right">{pct(c.pCartao)}</dd></>}
           <dt>Margem {c.margemSobreVenda ? "sobre a venda" : "sobre o custo"}</dt><dd className="text-right">{c.margem}%</dd>

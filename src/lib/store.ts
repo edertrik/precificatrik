@@ -168,6 +168,10 @@ export type Empresa = {
   taxasPagamento?: Partial<Record<FormaPagamento, number>>;
   /** Comissão de venda (%) sobre o total. */
   comissao?: number;
+  /** Itens com processo "Terceiro": margem sobre o custo, nota fiscal e comissão (%); padrão 30, 10 e 3. */
+  terceiroMargem?: number;
+  terceiroNota?: number;
+  terceiroComissao?: number;
   /** Valor da hora de mão de obra por etapa (planilha TRIK: R$ 15). */
   valorHora?: number;
   /** Despesas variáveis sobre a venda (% do preço), sem materiais — esses já entram no custo do item. */
@@ -414,17 +418,30 @@ export function percentualCustoFixo(db: DB): number {
 
 export const materiaisLinha = (l: LinhaOrc) => [l.materialId, ...(l.materiaisExtras ?? [])].filter((x, i, a) => x && a.indexOf(x) === i);
 
+/** Linha feita fora: o processo escolhido é "Terceiro". */
+export function ehTerceiro(db: DB, l: LinhaOrc): boolean {
+  const proc = db.processos.find((p) => p.id === l.processoId);
+  return !!proc && /^terceir/.test(normTxt(proc.nome.trim()));
+}
+export const regraTerceiro = (db: DB) => ({
+  margem: Math.max(0, db.empresa.terceiroMargem ?? 30) / 100,
+  nota: Math.max(0, db.empresa.terceiroNota ?? 10) / 100,
+  comissao: Math.max(0, db.empresa.terceiroComissao ?? 3) / 100,
+});
+
 export function custoLinha(db: DB, l: LinhaOrc): number {
   if (l.congelado) return l.congelado.custo;
+  const terceiro = ehTerceiro(db, l);
   // Em itens unitários, as medidas descrevem o layout, não multiplicam os custos.
   const area = cobraPorM2(db, l) ? areaLinha(l) : 1;
   const proc = db.processos.find((p) => p.id === l.processoId);
   let precoMat = 0;
   for (const id of materiaisLinha(l)) {
     const mat = db.materiais.find((m) => m.id === id);
-    if (mat) precoMat += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (1 + Math.max(0, mat.perda ?? 0) / 100);
+    if (mat) precoMat += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (terceiro ? 1 : 1 + Math.max(0, mat.perda ?? 0) / 100);
   }
-  const precoProc = precoProcesso(proc, area, l);
+  // Terceirizado: o custo é só o que o terceiro cobra (preço do material), sem processo próprio.
+  const precoProc = terceiro ? 0 : precoProcesso(proc, area, l);
   let acab = 0;
   for (const id of l.acabamentoIds) {
     const a = db.acabamentos.find((x) => x.id === id);
@@ -487,12 +504,22 @@ export function descontoVolume(db: DB, l: LinhaOrc): number {
 /** Composição do preço sugerido de uma linha, para conferência na tela. */
 export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | "") {
   const area = cobraPorM2(db, l) ? areaLinha(l) : 1;
+  const terceiro = ehTerceiro(db, l);
   let material = 0;
   for (const id of materiaisLinha(l)) {
     const mat = db.materiais.find((m) => m.id === id);
-    if (mat) material += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (1 + Math.max(0, mat.perda ?? 0) / 100);
+    if (mat) material += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (terceiro ? 1 : 1 + Math.max(0, mat.perda ?? 0) / 100);
   }
   const custo = custoLinha(db, l);
+  if (terceiro) {
+    // Preço = custo do terceiro + margem, com a nota fiscal e a comissão descontadas do preço de venda.
+    const t = regraTerceiro(db);
+    const ded = t.nota + t.comissao;
+    const preco = round2(custo * (1 + t.margem) / (ded < 1 ? 1 - ded : 1));
+    return { terceiro: true, material: round2(material), processo: 0, acabamento: round2(custo - material), custo: round2(custo),
+      pImposto: 0, pFixo: 0, pVariaveis: 0, pCartao: 0, pNota: t.nota, pComissao: t.comissao, margem: round2(t.margem * 100), margemSobreVenda: false,
+      precoCalculado: preco, pDesconto: 0, minimoAplicado: false, precoUnit: preco };
+  }
   const proc = db.processos.find((p) => p.id === l.processoId);
   const processo = precoProcesso(proc, area, l);
   const pImposto = percentualImposto(db), pFixo = percentualCustoFixo(db), pVariaveis = percentualVariaveis(db), pCartao = taxaCredito(db, forma) / 100;
@@ -502,8 +529,8 @@ export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""
   const minimo = Math.max(0, db.empresa.precoMinimoItem || 0);
   const minimoUnit = minimo > 0 && l.quant > 0 ? round2(minimo / l.quant) : 0;
   const minimoAplicado = custo > 0 && minimoUnit > comDesconto;
-  return { material: round2(material), processo: round2(processo), acabamento: round2(custo - material - processo), custo: round2(custo),
-    pImposto, pFixo, pVariaveis, pCartao, margem: db.empresa.margem, margemSobreVenda: !!db.empresa.margemSobreVenda,
+  return { terceiro: false, material: round2(material), processo: round2(processo), acabamento: round2(custo - material - processo), custo: round2(custo),
+    pImposto, pFixo, pVariaveis, pCartao, pNota: 0, pComissao: 0, margem: db.empresa.margem, margemSobreVenda: !!db.empresa.margemSobreVenda,
     precoCalculado: precoCalc, pDesconto, minimoAplicado, precoUnit: minimoAplicado ? minimoUnit : comDesconto };
 }
 
