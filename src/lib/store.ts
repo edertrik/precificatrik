@@ -65,11 +65,13 @@ export type Acabamento = {
   materiais: string[];
   /** Produtos em que o acabamento aparece. */
   produtos?: string[];
+  /** Cobrado uma vez por pedido (valor do lote), não por peça. */
+  porPedido?: boolean;
 } & CadastroExtra;
 export type Etapa = "corte" | "impressao" | "acabamento";
 export const ETAPAS: { id: Etapa; nome: string }[] = [{ id: "corte", nome: "Corte" }, { id: "impressao", nome: "Impressão" }, { id: "acabamento", nome: "Acabamento" }];
 /** tempos: minutos de mão de obra por unidade do processo (m² ou peça), por etapa. */
-export type Processo = { id: string; nome: string; preco: number; unidade: Unidade; /** Produtos em que o processo aparece; vazio = todos. */ produtos?: string[]; tempos?: Partial<Record<Etapa, number>> } & CadastroExtra;
+export type Processo = { id: string; nome: string; preco: number; unidade: Unidade; /** Produtos em que o processo aparece; vazio = todos. */ produtos?: string[]; /** Cobrado uma vez por pedido (valor do lote), não por peça. */ porPedido?: boolean; tempos?: Partial<Record<Etapa, number>> } & CadastroExtra;
 export type LinhaOrc = {
   id: string;
   quant: number;
@@ -422,16 +424,23 @@ export function custoLinha(db: DB, l: LinhaOrc): number {
     const mat = db.materiais.find((m) => m.id === id);
     if (mat) precoMat += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (1 + Math.max(0, mat.perda ?? 0) / 100);
   }
-  const precoProc = proc ? (proc.unidade === "m2" ? proc.preco * area : proc.preco) : 0;
+  const precoProc = precoProcesso(proc, area, l);
   let acab = 0;
   for (const id of l.acabamentoIds) {
     const a = db.acabamentos.find((x) => x.id === id);
     if (!a) continue;
-    if (a.modo === "m2") acab += a.preco * area;
+    if (a.porPedido) acab += a.preco / Math.max(1, l.quant || 0);
+    else if (a.modo === "m2") acab += a.preco * area;
     else if (a.modo === "un") acab += a.preco;
     else acab += a.preco * precoMat; // percentual (fator) do preço do material
   }
   return precoMat + precoProc + acab;
+}
+/** Custo do processo por peça; "por pedido" divide o valor do lote pela quantidade. */
+function precoProcesso(proc: Processo | undefined, area: number, l: LinhaOrc): number {
+  if (!proc) return 0;
+  if (proc.porPedido) return proc.preco / Math.max(1, l.quant || 0);
+  return proc.unidade === "m2" ? proc.preco * area : proc.preco;
 }
 
 /** Custo de mão de obra por etapa de uma linha: minutos × valor da hora, por m² ou peça conforme o processo. */
@@ -485,7 +494,7 @@ export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""
   }
   const custo = custoLinha(db, l);
   const proc = db.processos.find((p) => p.id === l.processoId);
-  const processo = proc ? (proc.unidade === "m2" ? proc.preco * area : proc.preco) : 0;
+  const processo = precoProcesso(proc, area, l);
   const pImposto = percentualImposto(db), pFixo = percentualCustoFixo(db), pVariaveis = percentualVariaveis(db), pCartao = taxaCredito(db, forma) / 100;
   const precoCalc = precoCalculado(db, custo, pImposto + pFixo + pVariaveis + pCartao);
   const pDesconto = descontoVolume(db, l);

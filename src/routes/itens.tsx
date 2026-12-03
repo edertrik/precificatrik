@@ -23,7 +23,7 @@ export const Route = createFileRoute("/itens")({
 });
 
 type Aba = "produtos" | "materiais" | "acabamentos" | "processos";
-const un = (u: string) => (u === "m2" ? "por m²" : u === "un" ? "unitário" : "× preço do material");
+const un = (u: string, pedido?: boolean) => (pedido ? "por pedido" : u === "m2" ? "por m²" : u === "un" ? "unitário" : "× preço do material");
 
 function Checks({ opts, value, onChange }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -169,14 +169,14 @@ export function Itens() {
           <table className="tbl"><thead><tr><th>Acabamento</th><th>Categoria</th><th>Ativo</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
             {db.acabamentos.filter(vis).map((a) => (
               <tr key={a.id}><td className="font-semibold">{a.nome}</td><td className="text-xs">{a.categoria}</td><td>{chave(a)}</td>
-                <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)} {un(a.modo)}</td>
+                <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)} {un(a.modo, a.porPedido)}</td>
                 <td className="text-xs text-muted-foreground">{nomes(a.produtos ?? [], db.produtos)}</td>{acts(() => setAcab(a), a.id)}</tr>
             ))}
           </tbody></table>
         )}
         {aba === "processos" && (
           <table className="tbl"><thead><tr><th>Processo</th><th>Setor</th><th>Ativo</th><th>Preço</th><th /></tr></thead><tbody>
-            {db.processos.filter(vis).map((p) => <tr key={p.id}><td className="font-semibold">{p.nome}</td><td className="text-xs">{p.setor ?? p.categoria}</td><td>{chave(p)}</td><td>{brl(p.preco)} {un(p.unidade)}</td>{acts(() => setProc(p), p.id)}</tr>)}
+            {db.processos.filter(vis).map((p) => <tr key={p.id}><td className="font-semibold">{p.nome}</td><td className="text-xs">{p.setor ?? p.categoria}</td><td>{chave(p)}</td><td>{brl(p.preco)} {un(p.unidade, p.porPedido)}</td>{acts(() => setProc(p), p.id)}</tr>)}
           </tbody></table>
         )}
       </div>
@@ -208,8 +208,8 @@ export function Itens() {
         {acab && (<div className="grid grid-cols-2 gap-3">
           <Field label="Nome" className="col-span-2"><input className="field" value={acab.nome} onChange={(e) => setAcab({ ...acab, nome: e.target.value })} /></Field>
           <Field label={acab.modo === "material" ? "Fator (ex.: 0.1 = 10%)" : "Preço (R$)"}><input className="field" type="number" step="0.01" value={acab.preco} onChange={(e) => setAcab({ ...acab, preco: +e.target.value })} /></Field>
-          <Field label="Cobrança" className="col-span-2"><select className="field" value={acab.modo} onChange={(e) => setAcab({ ...acab, modo: e.target.value as Acabamento["modo"] })}>
-            <option value="m2">Por m²</option><option value="un">Unitário</option><option value="material">Vinculado ao preço do material</option></select></Field>
+          <Field label="Cobrança" className="col-span-2"><select className="field" value={acab.porPedido ? "pedido" : acab.modo} onChange={(e) => setAcab(e.target.value === "pedido" ? { ...acab, modo: "un", porPedido: true } : { ...acab, modo: e.target.value as Acabamento["modo"], porPedido: false })}>
+            <option value="m2">Por m²</option><option value="un">Unitário</option><option value="pedido">Por pedido (valor do lote)</option><option value="material">Vinculado ao preço do material</option></select></Field>
           <Extra v={acab} set={setAcab} campos={["categoria", "dimensoes"]} />
           <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={acab.produtos ?? []} onChange={(v) => setAcab({ ...acab, produtos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!acab.nome) return; salvarItem("acabamentos", acab); setAcab(null); }} /></div>
@@ -220,7 +220,7 @@ export function Itens() {
         {proc && (<div className="grid grid-cols-2 gap-3">
           <Field label="Nome" className="col-span-2"><input className="field" value={proc.nome} onChange={(e) => setProc({ ...proc, nome: e.target.value })} /></Field>
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={proc.preco} onChange={(e) => setProc({ ...proc, preco: +e.target.value })} /></Field>
-          <Field label="Cobrança"><select className="field" value={proc.unidade} onChange={(e) => setProc({ ...proc, unidade: e.target.value as Processo["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
+          <Field label="Cobrança"><select className="field" value={proc.porPedido ? "pedido" : proc.unidade} onChange={(e) => setProc(e.target.value === "pedido" ? { ...proc, unidade: "un", porPedido: true } : { ...proc, unidade: e.target.value as Processo["unidade"], porPedido: false })}><option value="m2">Por m²</option><option value="un">Unitário</option><option value="pedido">Por pedido (valor do lote)</option></select></Field>
           <Extra v={proc} set={setProc} campos={["setor", "maquina", "funcionario", "categoria"]} />
           <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={proc.produtos ?? []} onChange={(v) => setProc({ ...proc, produtos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!proc.nome) return; salvarItem("processos", proc); setProc(null); }} /></div>
