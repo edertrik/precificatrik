@@ -26,7 +26,7 @@ it("cadastra como fornecedor e devolve o ID para vincular à conta", () => {
   const raw = localStorage.getItem("grafica-db-v1");
   if (!raw) throw new Error("Cadastro não persistido");
   const pessoas = (JSON.parse(raw) as { pessoas: Pessoa[] }).pessoas;
-  const fornecedor = pessoas.find((p) => p.nome === "Fornecedor de lona");
+  const fornecedor = pessoas.find((p) => p.nome === "FORNECEDOR DE LONA");
   expect(fornecedor?.tipo).toBe("fornecedor");
   expect(fornecedor?.id).toBeTruthy();
   expect(salvos[0]?.id).toBe(fornecedor?.id);

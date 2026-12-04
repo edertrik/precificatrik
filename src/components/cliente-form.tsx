@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { Field, Modal } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { buscarCNPJ, enderecoPessoa, uid, useDB, type Pessoa } from "@/lib/store";
-import { avisoContatoExistente, contatoPorDocumento, gravarContato } from "@/lib/contatos";
+import { avisoContatoExistente, campoMaiusculo, contatoPorDocumento, gravarContato } from "@/lib/contatos";
 import { preencherCEP, validarCEP, type DadosCEP } from "@/lib/cep";
 import { consultarEnderecoCEP } from "@/lib/cep.functions";
 
@@ -51,7 +51,7 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocume
   };
   const txt = (k: keyof Pessoa, label: string, className?: string, type = "text") => (
     <Field label={label} {...(className ? { className } : {})}>
-      <input className="field" type={type} value={(p[k] as string | undefined) ?? ""} onChange={(e) => set(k, e.target.value)} />
+      <input className="field" type={type} value={campoMaiusculo(k, (p[k] as string | undefined) ?? "")} onChange={(e) => set(k, e.target.value)} />
     </Field>
   );
   const semPartes = !p.logradouro && !p.cidade && !p.bairro && !p.numero;
@@ -103,7 +103,7 @@ export function CamposPessoa({ p, set, busy, buscar, tipoSelect, verificarDocume
       {txt("cidade", "Cidade")}
       {txt("uf", "UF")}
       {semPartes && p.endereco ? txt("endereco", "Endereço anterior", "sm:col-span-2") : null}
-      <Field label="Observações" className="sm:col-span-2"><textarea className="field" rows={3} value={p.observacoes} onChange={(e) => set("observacoes", e.target.value)} /></Field>
+      <Field label="Observações" className="sm:col-span-2"><textarea className="field" rows={3} value={campoMaiusculo("observacoes", p.observacoes)} onChange={(e) => set("observacoes", e.target.value)} /></Field>
     </>
   );
 }

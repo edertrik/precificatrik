@@ -22,7 +22,7 @@ describe("cadastrar cliente pelo orçamento", () => {
     if (pf) fireEvent.change(screen.getByLabelText("Pessoa"), { target: { value: "pf" } });
     fireEvent.change(screen.getByLabelText(pf ? "CPF" : "CNPJ"), { target: { value: digitado } });
     fireEvent.blur(screen.getByLabelText(pf ? "CPF" : "CNPJ"));
-    expect((screen.getByLabelText("Nome / Razão social") as HTMLInputElement).value).toBe("Contato original");
+    expect((screen.getByLabelText("Nome / Razão social") as HTMLInputElement).value).toBe("CONTATO ORIGINAL");
     fireEvent.click(screen.getByRole("button", { name: "Usar cadastro existente" }));
     expect(pessoas()).toEqual([existente]);
     expect(salvos).toEqual([existente]);
@@ -33,7 +33,7 @@ describe("cadastrar cliente pelo orçamento", () => {
     fireEvent.change(screen.getByLabelText("Nome / Razão social"), { target: { value: "Loja Teste" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar cliente" }));
 
-    const gravado = pessoas().find((p) => p.nome === "Loja Teste");
+    const gravado = pessoas().find((p) => p.nome === "LOJA TESTE");
     expect(gravado).toBeTruthy();
     expect(gravado?.tipo).toBe("cliente");
     expect(gravado?.id).toBeTruthy();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contatoPorDocumento, resolverCadastroContato } from "@/lib/contatos";
+import { campoMaiusculo, contatoPorDocumento, resolverCadastroContato } from "@/lib/contatos";
 import { seed, type Pessoa } from "@/lib/store";
 
 const pessoa: Pessoa = { id: "existente", tipo: "cliente", pf: false, documento: "27.701.458/0001-24", nome: "Empresa existente", telefone: "47999999999", contato: "Ana", email: "ana@example.com", endereco: "Rua A", observacoes: "Preservar" };
@@ -38,5 +38,72 @@ describe("CPF e CNPJ únicos", () => {
     expect(contatoPorDocumento([{ ...pessoa, documento: "" }], "")).toBeUndefined();
     const resultado = resolverCadastroContato({ ...seed(), pessoas: [pessoa] }, { ...pessoa, id: "novo", documento: "" }, true);
     expect(resultado.db.pessoas).toHaveLength(2);
+  });
+});
+
+describe("Cadastro com letras maiúsculas", () => {
+  const novo = (extra: Partial<Pessoa>): Pessoa =>
+    ({ ...pessoa, id: "", documento: "11.222.333/0001-44", ...extra });
+
+  it("grava nome, fantasia, contato e endereço em maiúsculas", () => {
+    const resultado = resolverCadastroContato(
+      { ...seed(), pessoas: [pessoa] },
+      novo({
+        nome: "padaria do zé", nomeFantasia: "pão nosso", contato: "josé da silva",
+        logradouro: "rua das acácias", numero: "12", complemento: "sala 3",
+        bairro: "santa cecília", cidade: "joinville", uf: "sc",
+        endereco: "rua das acácias, 12", observacoes: "pede orçamento por whatsapp",
+      }),
+      true,
+    );
+    const salvo = resultado.db.pessoas[1];
+    expect(salvo?.nome).toBe("PADARIA DO ZÉ");
+    expect(salvo?.nomeFantasia).toBe("PÃO NOSSO");
+    expect(salvo?.contato).toBe("JOSÉ DA SILVA");
+    expect(salvo?.logradouro).toBe("RUA DAS ACÁCIAS");
+    expect(salvo?.numero).toBe("12");
+    expect(salvo?.complemento).toBe("SALA 3");
+    expect(salvo?.bairro).toBe("SANTA CECÍLIA");
+    expect(salvo?.cidade).toBe("JOINVILLE");
+    expect(salvo?.uf).toBe("SC");
+    expect(salvo?.endereco).toBe("RUA DAS ACÁCIAS, 12");
+    expect(salvo?.observacoes).toBe("PEDE ORÇAMENTO POR WHATSAPP");
+  });
+
+  it("mantém e-mail e telefone como digitados", () => {
+    const resultado = resolverCadastroContato(
+      { ...seed(), pessoas: [pessoa] },
+      novo({ email: "Ana@Exemplo.com", telefone: "(47) 99999-0000" }),
+      true,
+    );
+    const salvo = resultado.db.pessoas[1];
+    expect(salvo?.email).toBe("Ana@Exemplo.com");
+    expect(salvo?.telefone).toBe("(47) 99999-0000");
+  });
+
+  it("devolve a pessoa já em maiúsculas para quem acabou de cadastrar", () => {
+    const resultado = resolverCadastroContato(
+      { ...seed(), pessoas: [pessoa] },
+      novo({ nome: "loja teste" }),
+      true,
+    );
+    expect(resultado.pessoa.nome).toBe("LOJA TESTE");
+  });
+
+  it("não altera o contato reaproveitado", () => {
+    const resultado = resolverCadastroContato(
+      { ...seed(), pessoas: [pessoa] },
+      { ...pessoa, id: "", documento: "27701458000124", nome: "nome digitado" },
+      true,
+    );
+    expect(resultado.pessoa.nome).toBe("Empresa existente");
+  });
+
+  it("converte no formulário só os campos de texto", () => {
+    expect(campoMaiusculo("nome", "padaria")).toBe("PADARIA");
+    expect(campoMaiusculo("observacoes", "entregar amanhã")).toBe("ENTREGAR AMANHÃ");
+    expect(campoMaiusculo("email", "ana@exemplo.com")).toBe("ana@exemplo.com");
+    expect(campoMaiusculo("telefone", "(47) 99999-0000")).toBe("(47) 99999-0000");
+    expect(campoMaiusculo("documento", "27.701.458/0001-24")).toBe("27.701.458/0001-24");
   });
 });
