@@ -73,6 +73,12 @@ describe("saúde financeira", () => {
     expect(s.falta).toBe(1000);
     expect(s.fixos).toBe(2000);
   });
+  it("desconta o custo real dos itens aprovados: vendas 3000, custo 1000, fixos 1000 → equilíbrio 1500", () => {
+    const s = saudeFinanceira({ mes: "2026-11", faturamento: 3000, impostos: 0, custoDireto: 1000, itens: [
+      { id: "a", descricao: "Aluguel", centro: "fixa", valor: 1000 }] });
+    expect(s.pontoEquilibrio).toBe(1500);
+    expect(s.lucro).toBe(1000);
+  });
 });
 
 import { custosDoMes } from "@/lib/custos-mensais";

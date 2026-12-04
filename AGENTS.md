@@ -65,3 +65,4 @@ use the editor.
 - Order progress (rascunho→enviado→aprovado→produção→pronto→entregue→finalizado) is derived from status, producaoEm, avisadoEm, entregueEm and pago in src/components/etapas-pedido.tsx; why: one shared stepper for Orçamentos and Pedidos, payment stays its own column.
 
 - Pronto notices: src/lib/aviso-pronto.ts.
+- Painel break-even uses the month's approved quotes' direct item cost (custoDireto) plus variables and taxes as contribution; why: real margins, not a fixed ratio.

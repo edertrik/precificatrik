@@ -8,7 +8,9 @@ export function novoCustoMensal(db: DB, mes: string): CustoMensal {
 
 /** Números do mês calculados a partir do que já está lançado: pedidos aprovados, contas do Financeiro e impostos das Configurações. Nada é digitado à mão. */
 export function custosDoMes(db: DB, mes: string): CustoMensal {
-  const faturamento = round2(receitasDoMes(db.orcamentos, mes).reduce((s, o) => s + totalOrc(db, o), 0));
+  const aprovados = receitasDoMes(db.orcamentos, mes);
+  const faturamento = round2(aprovados.reduce((s, o) => s + totalOrc(db, o), 0));
+  const custoDireto = round2(aprovados.reduce((s, o) => s + o.linhas.reduce((t, l) => t + custoLinha(db, l) * (l.quant || 0), 0), 0));
   const pctImp = percentualImposto(db);
   const fixos: ItemCustoMensal[] = faturasDoMes(db.contas, mes)
     .filter((f) => f.conta.centro === "fixa" && !despesaDeImposto(f.conta.descricao))
@@ -16,7 +18,7 @@ export function custosDoMes(db: DB, mes: string): CustoMensal {
   const variaveis: ItemCustoMensal[] = (db.empresa.despesasVariaveis ?? [])
     .filter((d) => Math.max(0, d.percentual) > 0)
     .map((d) => ({ id: `var-${d.nome}`, descricao: `${d.nome} (${d.percentual.toLocaleString("pt-BR")}%)`, centro: "variavel" as CentroDespesa, valor: round2(faturamento * Math.max(0, d.percentual) / 100) }));
-  return { mes, faturamento, impostos: round2(faturamento * pctImp), itens: [...fixos, ...variaveis] };
+  return { mes, faturamento, impostos: round2(faturamento * pctImp), itens: [...fixos, ...variaveis], custoDireto };
 }
 
 export function resultadoMensal(custo: CustoMensal) {
@@ -40,11 +42,12 @@ export function impactoMensal(custo: CustoMensal, preco: number) {
   const impostos = round2(preco * custo.impostos / custo.faturamento);
   return { despesas, impostos, restante: round2(preco - despesas - impostos) };
 }
-/** Ponto de equilíbrio: faturamento que cobre fixos, mantendo a proporção de variáveis + impostos do mês. */
+/** Ponto de equilíbrio: faturamento que cobre os fixos, usando a margem de contribuição real dos orçamentos aprovados do mês
+ * (faturamento − custo direto dos itens − variáveis − impostos). */
 export function pontoEquilibrio(custo: CustoMensal): number | null {
   if (custo.faturamento <= 0) return null;
   const r = resultadoMensal(custo);
-  const contribuicao = 1 - (r.variaveis + custo.impostos) / custo.faturamento;
+  const contribuicao = 1 - ((custo.custoDireto ?? 0) + r.variaveis + custo.impostos) / custo.faturamento;
   return contribuicao > 0 ? round2(r.fixos / contribuicao) : null;
 }
 
@@ -87,5 +90,6 @@ export function linhasReais(db: DB, orc: Orcamento) {
 export function saudeFinanceira(custo: CustoMensal) {
   const r = resultadoMensal(custo);
   const pe = pontoEquilibrio(custo);
-  return { faturamento: custo.faturamento, fixos: r.fixos, lucro: r.lucro, margem: r.margem, pontoEquilibrio: pe, falta: pe === null ? null : round2(Math.max(0, pe - custo.faturamento)) };
+  const lucro = round2(r.lucro - (custo.custoDireto ?? 0));
+  return { mes: custo.mes, faturamento: custo.faturamento, custoDireto: custo.custoDireto ?? 0, fixos: r.fixos, lucro, margem: custo.faturamento > 0 ? round2(lucro / custo.faturamento * 100) : null, pontoEquilibrio: pe, falta: pe === null ? null : round2(Math.max(0, pe - custo.faturamento)) };
 }
