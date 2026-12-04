@@ -4,7 +4,7 @@ import { diagnosticoMarkup } from "@/lib/diagnostico-markup";
 
 const pct = (n: number) => `${(n * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
-export function DiagnosticoMarkup() {
+export function DiagnosticoMarkup({ mostrarFaturamentoMinimo = true }: { mostrarFaturamentoMinimo?: boolean }) {
   const db = useDB();
   const d = diagnosticoMarkup(db);
   const cor = d.status === "Saudável" ? "border-primary/40 bg-primary/5" : d.status === "Apertado" ? "border-accent bg-accent/40" : "border-destructive/50 bg-destructive/10";
@@ -16,7 +16,7 @@ export function DiagnosticoMarkup() {
       </div>
       <p className="mt-1 text-sm">Sobra da venda para cobrir o custo direto: <b>{pct(Math.max(0, d.sobra))}</b>{d.multiplicador && <> — cada R$ 100 de custo vira {brl(100 * d.multiplicador)}</>}.</p>
       <p className="mt-1 text-xs text-muted-foreground">Despesa fixa {pct(d.pFixo)} + impostos {pct(d.pImp)} + despesas variáveis {pct(d.pVar)} + margem {pct(d.pMargem)} da venda. Taxa do cartão de crédito entra só quando escolhida no orçamento.</p>
-      <p className="mt-2 text-sm">Faturamento mínimo para essa margem: <b>{d.faturamentoMinimo ? `${brl(d.faturamentoMinimo)}/mês` : "impossível com impostos + margem atuais"}</b></p>
+      {mostrarFaturamentoMinimo && <p className="mt-2 text-sm">Faturamento mínimo para essa margem: <b>{d.faturamentoMinimo ? `${brl(d.faturamentoMinimo)}/mês` : "impossível com impostos + margem atuais"}</b></p>}
       {d.duplicadas.length > 0 && (
         <div role="alert" className="mt-3 flex gap-2 rounded-md border border-destructive/50 bg-background p-2 text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />

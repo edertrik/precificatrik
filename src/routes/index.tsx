@@ -244,7 +244,7 @@ function Painel() {
       </section>
 
       <div className="mt-8 border-t pt-8"><SaudeFinanceira /></div>
-      <div className="mt-6"><DiagnosticoMarkup /></div>
+      <div className="mt-6"><DiagnosticoMarkup mostrarFaturamentoMinimo={false} /></div>
       {alertas.some((a) => a.nivel === "atrasado") && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><AlertTriangle size={14} className="text-destructive" />Regularize primeiro os alertas vermelhos para manter o caixa sob controle.</p>}
     </div>
   );
