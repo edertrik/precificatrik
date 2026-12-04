@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import {
   AlertTriangle, ArrowDownLeft, ArrowUpRight, BellRing, CalendarDays, CheckCircle2,
   ChevronLeft, ChevronRight, CircleDollarSign, ClipboardList, Clock3, FileText,
@@ -104,9 +104,11 @@ function AlertaItem({ alerta }: { alerta: AlertaPainel }) {
 function Painel() {
   const db = useDB();
   const [periodo, setPeriodo] = useState<PeriodoPainel>("mes");
-  const [referencia, setReferencia] = useState(() => new Date().toISOString().slice(0, 10));
+  // Same fixed date as the server snapshot until hydrated: server clocks differ and broke hydration.
+  const [hoje, setHoje] = useState("2026-01-01");
+  const [referencia, setReferencia] = useState("2026-01-01");
+  useEffect(() => { const d = new Date().toISOString().slice(0, 10); setHoje(d); setReferencia(d); }, []);
   const [filtroAlerta, setFiltroAlerta] = useState<"todos" | "pagar" | "receber">("todos");
-  const hoje = new Date().toISOString().slice(0, 10);
   const resumo = resumoPainel(db, periodo, referencia);
   const evolucao = evolucaoPainel(db, periodo, referencia);
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "Cliente não identificado";

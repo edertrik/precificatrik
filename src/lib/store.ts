@@ -87,7 +87,7 @@ export type LinhaOrc = {
   /** Preço de venda digitado (por m² ou por unidade, conforme cobraPorM2); substitui o sugerido. */
   precoManual?: number | undefined;
   /** Snapshot imutável gravado na aprovação: mudanças de cadastro não alteram o preço. */
-  congelado?: { custo: number; preco: number };
+  congelado?: { custo: number; preco: number; subtotal?: number };
 };
 export type StatusOrc = "rascunho" | "enviado" | "aprovado" | "recusado";
 export type Orcamento = {
@@ -552,7 +552,7 @@ export function ajustarSubtotal(db: DB, l: LinhaOrc, valor: number): LinhaOrc {
   return { ...l, precoManual: round2(valor) / fator };
 }
 
-export const subtotal = (db: DB, l: LinhaOrc, forma?: FormaPagamento | "") => round2(
+export const subtotal = (db: DB, l: LinhaOrc, forma?: FormaPagamento | "") => l.congelado?.subtotal !== undefined ? l.congelado.subtotal : round2(
   !l.congelado && l.precoManual !== undefined
     ? l.precoManual * (cobraPorM2(db, l) ? areaLinha(l) : 1) * (l.quant || 0)
     : precoUnit(db, l, forma) * (l.quant || 0));
@@ -588,7 +588,7 @@ export async function buscarCNPJ(cnpj: string) {
 
 /** Grava custo e preço atuais em cada linha ainda não congelada. */
 export function congelarOrcamento(db: DB, o: Orcamento): Orcamento {
-  return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l, o.pagamento?.forma) } }) };
+  return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l, o.pagamento?.forma), subtotal: subtotal(db, l, o.pagamento?.forma) } }) };
 }
 
 export const NUMERO_INICIAL_ORCAMENTO = 2601;

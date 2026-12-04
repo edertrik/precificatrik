@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { congelarOrcamento, revisarOrcamento, precoUnit, totalOrc, subtotal, seed, type DB } from "@/lib/store";
+import { ajustarSubtotal, congelarOrcamento, revisarOrcamento, precoUnit, totalOrc, subtotal, seed, type DB } from "@/lib/store";
 
 const base = (): DB => seed();
 describe("congelamento de orçamento aprovado", () => {
@@ -38,5 +38,14 @@ describe("preço manual por m²", () => {
     expect(_pu(db, l)).toBe(50);
     expect(_pb(db, l)).toBe(50);
     expect(_pu(db, { ...l, altura: 2, largura: 2 })).toBe(200);
+  });
+  it("subtotal manual de R$ 100,00 em 3 unidades continua R$ 100,00 após aprovar", () => {
+    const db = base();
+    const o = db.orcamentos[0]!;
+    const linha = ajustarSubtotal(db, { ...o.linhas[0]!, quant: 3 }, 100);
+    const orc = { ...o, linhas: [linha] };
+    expect(subtotal(db, linha)).toBe(100);
+    const aprovado = congelarOrcamento(db, { ...orc, status: "aprovado" });
+    expect(subtotal(db, aprovado.linhas[0]!)).toBe(100);
   });
 });
