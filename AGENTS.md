@@ -56,11 +56,11 @@ use the editor.
 - Process prices live in Itens > Processos; fixed-cost allocation is derived only from Financeiro fixed expenses; why: one source of truth avoids duplicated cost entry.
 - Installation selected as delivery uses the existing entrega.valor charge with an installation-specific input label; why: preserve saved quotes and include the service once in totals and customer documents.
 
-- Apply bulk process/material initialization through a versioned local migration, leaving subsequent edits intact; why: existing browser records need the requested baseline without overwriting future adjustments.
+- Bulk process/material init = versioned local migration; later edits stay intact.
 - Pass quote payment method into shared price helpers, print, snapshots and freezing; why: credit pricing must agree across customer and internal views.
 - Fixed-expense template: init once on hydration, explicit reapply in Financeiro by normalized name, preserving installments/flags/ledgers; why: no invented debts or overwritten edits.
 - Financeiro projects recurring fixed invoices for the selected month and persists each paid occurrence with its payment date in the existing installments; existing invoices take priority, undated templates require explicit scheduling, and payment never changes pricing costs. Keep cash-flow tabs separate from the derived monthly profit view to avoid duplicate entry screens.
-- Quote options link to products only: materials, processes and finishes each filter by their own `produtos` list (category fallback when empty); why: chained material→process→finish links were confusing to maintain.
+- Quote options filter by their own `produtos` list (category fallback); why: chained links confused users.
 - CRM leads live in the local store (DB.leads) with fixed stages ETAPAS_CRM; why: same browser-local v1 as the rest of the app.
 - Order progress (rascunho→enviado→aprovado→produção→pronto→entregue→finalizado) is derived from status, producaoEm, avisadoEm, entregueEm and pago in src/components/etapas-pedido.tsx; why: one shared stepper for Orçamentos and Pedidos, payment stays its own column.
 
