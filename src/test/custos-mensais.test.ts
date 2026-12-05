@@ -79,6 +79,23 @@ describe("saúde financeira", () => {
     expect(s.pontoEquilibrio).toBe(1500);
     expect(s.lucro).toBe(1000);
   });
+  it("mantém as despesas totais incluindo fixas, variáveis, custo dos itens e impostos", () => {
+    const s = saudeFinanceira({ mes: "2026-12", faturamento: 12000, impostos: 1020, custoDireto: 19000, itens: [
+      { id: "f", descricao: "Fixas", centro: "fixa", valor: 20000 },
+      { id: "v", descricao: "Variáveis", centro: "variavel", valor: 1000 },
+    ] });
+    expect(s.fixos).toBe(20000);
+    expect(s.variaveis).toBe(1000);
+    expect(s.despesasTotais).toBe(41020);
+  });
+  it("mostra diferença negativa quando o faturamento supera o ponto de equilíbrio", () => {
+    const s = saudeFinanceira({ mes: "2026-12", faturamento: 5000, impostos: 0, custoDireto: 0, itens: [
+      { id: "f", descricao: "Fixas", centro: "fixa", valor: 1000 },
+      { id: "v", descricao: "Variáveis", centro: "variavel", valor: 500 },
+    ] });
+    expect(s.pontoEquilibrio).toBe(1111.11);
+    expect(s.falta).toBe(-3888.89);
+  });
 });
 
 import { custosDoMes } from "@/lib/custos-mensais";

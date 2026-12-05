@@ -106,5 +106,5 @@ export function saudeFinanceira(custo: CustoMensal) {
   const lucro = round2(r.lucro - (custo.custoDireto ?? 0));
   const margem = custo.faturamento > 0 ? round2(lucro / custo.faturamento * 100) : null;
   return { mes: custo.mes, faturamento: custo.faturamento, custoDireto: custo.custoDireto ?? 0, fixos: r.fixos, variaveis: r.variaveis, impostos: custo.impostos,
-    despesasTotais: round2(custo.faturamento - lucro), lucro, margem, pontoEquilibrio: pe, falta: pe === null ? null : round2(Math.max(0, pe - custo.faturamento)) };
+    despesasTotais: round2(custo.faturamento - lucro), lucro, margem, pontoEquilibrio: pe, falta: pe === null ? null : round2(pe - custo.faturamento) };
 }

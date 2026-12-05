@@ -14,23 +14,25 @@ export function SaudeFinanceira() {
   const [ano, m] = mes.split("-");
   const nomeMes = new Date(Number(ano), Number(m) - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const pct = s.pontoEquilibrio !== null && s.pontoEquilibrio > 0 ? Math.min(100, (s.faturamento / s.pontoEquilibrio) * 100) : s.faturamento > 0 ? 100 : 0;
-  const card = (label: string, valor: string, tom = "") => <div className="card-glow p-4"><p className="text-sm text-muted-foreground">{label}</p><p className={`text-2xl font-semibold ${tom}`}>{valor}</p></div>;
+  const card = (label: string, valor: string, tom = "", detalhe?: string) => <div className="card-glow p-4"><p className="text-sm text-muted-foreground">{label}</p><p className={`text-2xl font-semibold ${tom}`}>{valor}</p>{detalhe && <p className="mt-1 text-xs text-muted-foreground">{detalhe}</p>}</div>;
   const tomTermometro = termometro.faixa === "prejuizo" ? "text-destructive" : termometro.faixa === "lucro" ? "text-success" : "text-warning";
   const corMarcador = termometro.faixa === "prejuizo" ? "bg-destructive" : termometro.faixa === "lucro" ? "bg-success" : "bg-warning";
   const mensagem = s.margem === null ? "Aprove pedidos para o termômetro começar a medir a margem."
-    : s.falta !== null && s.falta > 0 ? `Faltam ${brl(s.falta)} em vendas, mantendo a mesma relação entre vendas e custos, para sair do vermelho.`
+    : s.falta !== null && s.falta > 0 ? `Faltam ${brl(s.falta)} em vendas, mantendo a mesma relação entre vendas e custos, para atingir o ponto de equilíbrio.`
     : s.lucro < 0 ? "Com a relação atual entre vendas e custos, não há ponto de equilíbrio possível: revise preços e despesas."
-    : s.margem >= 1 ? `A cada nova venda, este termômetro é recalculado com as despesas do mês. A margem atual é ${s.margem.toLocaleString("pt-BR")}%.`
+    : s.falta !== null && s.falta < 0 ? `O ponto de equilíbrio foi superado em ${brl(Math.abs(s.falta))}. A margem atual é ${s.margem.toLocaleString("pt-BR")}%.`
     : "O equilíbrio foi alcançado; a partir de 1% de margem o termômetro fica verde.";
   return <div>
     <PageHeader title="Saúde financeira" sub="Calculada com os pedidos aprovados e as contas do mês">
       <Field label="Mês"><input className="field" type="month" value={mes} onChange={(e) => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) setMes(e.target.value); }} /></Field>
     </PageHeader>
-    <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <section className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {card("Faturamento", brl(s.faturamento))}
-      {card("Despesas totais", brl(s.despesasTotais))}
+      {card("Despesas fixas", brl(s.fixos))}
+      {card("Despesas variáveis", brl(s.variaveis))}
+      {card("Despesas totais", brl(s.despesasTotais), "", "Fixas + variáveis + custo dos itens + impostos")}
       {card("Margem real", s.margem === null ? "—" : `${s.margem.toLocaleString("pt-BR")}%`, s.lucro < 0 ? "text-destructive" : "text-success")}
-      {card("Falta para o ponto de equilíbrio", s.falta === null ? "—" : s.falta === 0 ? "Atingido" : brl(s.falta), s.falta ? "text-destructive" : "text-success")}
+      {card("Falta para o ponto de equilíbrio", s.falta === null ? "—" : brl(s.falta), s.falta !== null && s.falta > 0 ? "text-destructive" : "text-success", s.falta !== null && s.falta < 0 ? "Valor negativo: equilíbrio já superado" : undefined)}
     </section>
     <section aria-label="Termômetro da margem real" className="card-glow mb-6 p-5">
       <div className="mb-6 flex items-start gap-3">
