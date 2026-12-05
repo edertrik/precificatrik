@@ -67,3 +67,4 @@ use the editor.
 - Pronto notices: src/lib/aviso-pronto.ts.
 - Painel break-even subtracts approved quotes' direct cost; why: real margins.
 - Bill fixed/variable = ContaPagar.tipo ?? centro everywhere; centro only shapes recurrence; why: reclassify without rebuilding installments.
+- Quote line margin dots (analiseLinha in rentabilidade.ts) are screen-only warnings comparing estimated line margin with the configured target; why: flag wrong costs without changing prices.

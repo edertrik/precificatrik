@@ -10,7 +10,7 @@ import { Field, PageHeader, match } from "@/components/kit";
 import { NovoClienteModal } from "@/components/cliente-form";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { rentabilidadeOrc } from "@/lib/rentabilidade";
+import { analiseLinha, rentabilidadeOrc } from "@/lib/rentabilidade";
 import { QuotePrint } from "@/components/quote-print";
 import { baixarPdfOrcamento } from "@/lib/pdf-orcamento";
 import { ComposicaoPreco } from "@/components/composicao-preco";
@@ -268,7 +268,7 @@ function Editor() {
                   <td className="pt-3 text-muted-foreground">x</td>
                   <td className="w-20 p-1"><input aria-label="Largura" className="field text-center" type="number" step="0.01" value={l.largura} onChange={(e) => setLinha(l.id, { largura: +e.target.value })} /></td>
                   <td className="p-1 pt-3 text-right">{brl(precoUnit(db, l, pag.forma))}</td>
-                  <td className="w-32 min-w-32 p-1 text-right font-semibold"><SubtotalInput value={subtotal(db, l, pag.forma)} disabled={!!l.congelado || l.quant <= 0 || (cobraPorM2(db, l) && (l.altura <= 0 || l.largura <= 0))} onChange={(valor) => setLinha(l.id, ajustarSubtotal(db, l, valor))} /></td>
+                  <td className="w-32 min-w-32 p-1 text-right font-semibold"><div className="flex items-center gap-1"><SubtotalInput value={subtotal(db, l, pag.forma)} disabled={!!l.congelado || l.quant <= 0 || (cobraPorM2(db, l) && (l.altura <= 0 || l.largura <= 0))} onChange={(valor) => setLinha(l.id, ajustarSubtotal(db, l, valor))} /><AlertaMargem db={db} l={l} forma={pag.forma} /></div></td>
                   <td className="no-print whitespace-nowrap p-1">
                     <LayoutBtn value={l.layout} onChange={(v) => setLinha(l.id, { layout: v })} />
                     <button className="btn btn-danger px-2" aria-label="Excluir linha" onClick={() => setOrc({ ...orc, linhas: orc.linhas.filter((x) => x.id !== l.id) })}><Trash2 size={18} /></button>
@@ -395,6 +395,31 @@ function Rentabilidade({ db, orc }: { db: Parameters<typeof rentabilidadeOrc>[0]
       <p className="mt-3 text-sm">Lucro: <strong data-testid="lucro-orc" className={`font-display text-xl ${r.lucro < 0 ? "text-destructive" : "text-success"}`}>{brl(r.lucro)}</strong>{r.margem !== null && <span className="ml-2 text-muted-foreground">({r.margem.toLocaleString("pt-BR")}% do total)</span>}</p>
       {baixo && <p role="alert" className="mt-2 text-sm text-destructive">Atenção: a margem deste orçamento está abaixo do esperado.</p>}
     </section>
+  );
+}
+
+function AlertaMargem({ db, l, forma }: { db: Parameters<typeof analiseLinha>[0]; l: LinhaOrc; forma: Parameters<typeof analiseLinha>[2] }) {
+  const a = analiseLinha(db, l, forma);
+  if (a.venda <= 0) return null;
+  const cor = a.alerta === "prejuizo" ? "bg-destructive" : a.alerta === "baixa" ? "bg-warning" : "bg-success";
+  const titulo = a.alerta === "prejuizo" ? "Venda não cobre os custos" : a.alerta === "baixa" ? "Margem abaixo da pretendida" : "Margem dentro do pretendido";
+  return (
+    <Popover>
+      <PopoverTrigger aria-label={`Conferir margem: ${titulo}`} className="no-print grid size-5 shrink-0 place-items-center rounded-full">
+        <span className={`size-2.5 rounded-full ${cor}`} />
+      </PopoverTrigger>
+      <PopoverContent className="w-72 text-sm">
+        <p className="mb-2 font-semibold">{titulo}</p>
+        <dl className="space-y-1">
+          <div className="flex justify-between"><dt className="text-muted-foreground">Venda da linha</dt><dd>{brl(a.venda)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted-foreground">Custo dos itens ({l.quant} un.)</dt><dd>− {brl(a.custo)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted-foreground">Impostos, rateio e despesas</dt><dd>− {brl(a.deducoes)}</dd></div>
+          <div className="flex justify-between border-t pt-1 font-semibold"><dt>Lucro estimado</dt><dd className={a.lucro < 0 ? "text-destructive" : ""}>{brl(a.lucro)}</dd></div>
+          <div className="flex justify-between"><dt className="text-muted-foreground">Margem / pretendida</dt><dd>{(a.margem ?? 0).toLocaleString("pt-BR")}% / {a.referencia.toLocaleString("pt-BR")}%</dd></div>
+        </dl>
+        {a.alerta !== "ok" && <p className="mt-2 text-xs text-muted-foreground">Confira o preço e a forma de cobrança (m², unidade ou por pedido) do material, processo e acabamento desta linha.</p>}
+      </PopoverContent>
+    </Popover>
   );
 }
 

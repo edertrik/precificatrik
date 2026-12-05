@@ -22,3 +22,20 @@ export function rentabilidadeOrc(db: DB, o: Orcamento) {
   const lucro = round2(total - entrega - criacao - custoDireto - impostos - custoFixo - taxaPagamento - comissao - despesasVariaveis);
   return { total, custoDireto, entrega, criacao, impostos, custoFixo, taxaPagamento, taxaPct, comissao, despesasVariaveis, lucro, margem: total > 0 ? round2(lucro / total * 100) : null };
 }
+
+export type AlertaLinha = "ok" | "baixa" | "prejuizo";
+
+/** Margem estimada de uma linha (sobre a venda) comparada com a margem pretendida; só para a tela. */
+export function analiseLinha(db: DB, l: Orcamento["linhas"][number], forma?: Parameters<typeof subtotal>[2]) {
+  const venda = subtotal(db, l, forma);
+  const custo = round2((l.congelado?.custo ?? custoLinha(db, l)) * (l.quant || 0));
+  const terceiro = ehTerceiro(db, l);
+  const t = regraTerceiro(db);
+  const ded = terceiro ? t.nota + t.comissao : percentualImposto(db) + percentualCustoFixo(db) + percentualVariaveis(db);
+  const lucro = round2(venda - custo - venda * ded);
+  const margem = venda > 0 ? round2(lucro / venda * 100) : null;
+  const m = terceiro ? t.margem * 100 : Math.max(0, db.empresa.margem);
+  const referencia = round2(terceiro || !db.empresa.margemSobreVenda ? m / (100 + m) * 100 : m);
+  const alerta: AlertaLinha = venda <= 0 ? "ok" : lucro < 0 ? "prejuizo" : (margem ?? 0) < referencia - 1 ? "baixa" : "ok";
+  return { venda, custo, deducoes: round2(venda * ded), lucro, margem, referencia, alerta };
+}

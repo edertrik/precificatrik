@@ -23,7 +23,7 @@ export const Route = createFileRoute("/itens")({
 });
 
 type Aba = "produtos" | "materiais" | "acabamentos" | "processos";
-const un = (u: string, pedido?: boolean) => (pedido ? "por pedido" : u === "m2" ? "por m²" : u === "un" ? "unitário" : "× preço do material");
+const un = (u: string, pedido?: boolean) => (pedido ? "por pedido" : u === "m2" ? "por m²" : u === "un" ? "por peça" : "× preço do material");
 
 function Checks({ opts, value, onChange }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void }) {
   return (
@@ -158,25 +158,23 @@ export function Itens() {
           </div>
         )}
         {aba === "materiais" && (
-          <table className="tbl"><thead><tr><th>Material</th><th>Categoria</th><th>Ativo</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
+          <table className="tbl"><thead><tr><th>Material</th><th>Cobrança</th><th>Custo</th><th>Ativo</th><th /></tr></thead><tbody>
             {db.materiais.filter(vis).map((m) => (
-              <tr key={m.id}><td className="font-semibold">{m.nome}</td><td className="text-xs">{m.categoria}</td><td>{chave(m)}</td><td>{brl(m.preco)} {un(m.unidade)}</td>
-                <td className="text-xs text-muted-foreground">{nomes(m.produtos, db.produtos)}</td>{acts(() => setMat(m), m.id)}</tr>
+              <tr key={m.id}><td className="font-semibold">{m.nome}</td><td className="text-xs">{un(m.unidade)}</td><td>{brl(m.preco)}</td><td>{chave(m)}</td>{acts(() => setMat(m), m.id)}</tr>
             ))}
           </tbody></table>
         )}
         {aba === "acabamentos" && (
-          <table className="tbl"><thead><tr><th>Acabamento</th><th>Categoria</th><th>Ativo</th><th>Preço</th><th>Produtos</th><th /></tr></thead><tbody>
+          <table className="tbl"><thead><tr><th>Acabamento</th><th>Cobrança</th><th>Custo</th><th>Ativo</th><th /></tr></thead><tbody>
             {db.acabamentos.filter(vis).map((a) => (
-              <tr key={a.id}><td className="font-semibold">{a.nome}</td><td className="text-xs">{a.categoria}</td><td>{chave(a)}</td>
-                <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)} {un(a.modo, a.porPedido)}</td>
-                <td className="text-xs text-muted-foreground">{nomes(a.produtos ?? [], db.produtos)}</td>{acts(() => setAcab(a), a.id)}</tr>
+              <tr key={a.id}><td className="font-semibold">{a.nome}</td><td className="text-xs">{un(a.modo, a.porPedido)}</td>
+                <td>{a.modo === "material" ? `${a.preco}` : brl(a.preco)}</td><td>{chave(a)}</td>{acts(() => setAcab(a), a.id)}</tr>
             ))}
           </tbody></table>
         )}
         {aba === "processos" && (
-          <table className="tbl"><thead><tr><th>Processo</th><th>Setor</th><th>Ativo</th><th>Preço</th><th /></tr></thead><tbody>
-            {db.processos.filter(vis).map((p) => <tr key={p.id}><td className="font-semibold">{p.nome}</td><td className="text-xs">{p.setor ?? p.categoria}</td><td>{chave(p)}</td><td>{brl(p.preco)} {un(p.unidade, p.porPedido)}</td>{acts(() => setProc(p), p.id)}</tr>)}
+          <table className="tbl"><thead><tr><th>Processo</th><th>Cobrança</th><th>Custo</th><th>Ativo</th><th /></tr></thead><tbody>
+            {db.processos.filter(vis).map((p) => <tr key={p.id}><td className="font-semibold">{p.nome}</td><td className="text-xs">{un(p.unidade, p.porPedido)}</td><td>{brl(p.preco)}</td><td>{chave(p)}</td>{acts(() => setProc(p), p.id)}</tr>)}
           </tbody></table>
         )}
       </div>
