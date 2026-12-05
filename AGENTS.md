@@ -65,6 +65,6 @@ use the editor.
 - Order progress (rascunho→enviado→aprovado→produção→pronto→entregue→finalizado) is derived from status, producaoEm, avisadoEm, entregueEm and pago in src/components/etapas-pedido.tsx; why: one shared stepper for Orçamentos and Pedidos, payment stays its own column.
 
 - Pronto notices: src/lib/aviso-pronto.ts.
-- Painel break-even subtracts approved quotes' direct cost; why: real margins.
+- Painel break-even subtracts approved direct cost.
 - Bill fixed/variable = ContaPagar.tipo ?? centro everywhere; centro only shapes recurrence; why: reclassify without rebuilding installments.
-- Quote line margin dots (analiseLinha in rentabilidade.ts) are screen-only warnings comparing estimated line margin with the configured target; why: flag wrong costs without changing prices.
+- Quote line margin dots (analiseLinha) are screen-only; why: flag wrong costs, never reprice.
