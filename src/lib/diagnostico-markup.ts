@@ -16,7 +16,7 @@ export function diagnosticoMarkup(db: DB) {
   const sobra = 1 - pFixo - pImp - pVar - pMargem;
   const status: StatusMarkup = sobra <= 0 ? "Impossível" : sobra < 0.15 ? "Inviável" : sobra < 0.25 ? "Apertado" : "Saudável";
   const baseMin = 1 - pImp - pVar - pMargem;
-  const duplicadas = db.contas.filter((c) => c.centro === "fixa" && (c.valorMensal || 0) > 0 && despesaDeImposto(c.descricao));
+  const duplicadas = db.contas.filter((c) => (c.tipo ?? c.centro) === "fixa" && (c.valorMensal || 0) > 0 && despesaDeImposto(c.descricao));
   return {
     pFixo, pImp, pVar, pMargem, sobra, status,
     multiplicador: sobra > 0 ? round2(1 / sobra) : null,

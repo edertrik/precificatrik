@@ -389,7 +389,7 @@ const normTxt = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""
 export const despesaDeImposto = (descricao: string) => /simples|receita federal|imposto|\bdas\b|taxa de cartao|maquininha/.test(normTxt(descricao));
 /** Todas as despesas fixas (salários incluídos), exceto impostos e taxa de cartão já cobrados em percentual. */
 export const despesasFixasMensais = (db: DB) => round2(db.contas.reduce((s, c) =>
-  s + (c.centro === "fixa" && !despesaDeImposto(c.descricao) ? Math.max(0, c.valorMensal || 0) : 0), 0));
+  s + ((c.tipo ?? c.centro) === "fixa" && !despesaDeImposto(c.descricao) ? Math.max(0, c.valorMensal || 0) : 0), 0));
 
 /** Remove a hora de funcionário uma única vez: despesas marcadas como mão de obra voltam ao custo fixo. */
 export function removerHoraFuncionario(db: DB): DB {
@@ -405,7 +405,7 @@ export function removerHoraFuncionario(db: DB): DB {
 
 export const depreciacaoEquip = (e: Equipamento) => e.vidaUtilMeses > 0 ? Math.max(0, e.valorCompra - e.residual) / e.vidaUtilMeses : 0;
 export const depreciacaoMensal = (db: DB) => round2((db.empresa.equipamentos ?? []).reduce((s, e) => s + depreciacaoEquip(e), 0));
-export const despesasApropriadas = (db: DB) => round2(db.contas.reduce((s, c) => s + (c.centro === "fixa" && c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
+export const despesasApropriadas = (db: DB) => round2(db.contas.reduce((s, c) => s + ((c.tipo ?? c.centro) === "fixa" && c.apropriada ? Math.max(0, c.valorMensal || 0) : 0), 0));
 /** Valor da hora: despesas já marcadas como mão de obra + depreciação, divididas pelas horas produtivas. Fora do rateio fixo, sem cobrança dupla. */
 export function valorHoraCalculado(db: DB): number | null {
   const h = db.empresa.horasProdutivas || 0;

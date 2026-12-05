@@ -3,7 +3,7 @@ import { despesaDeImposto } from "./diagnostico-markup";
 import { custoLinha, precoUnit, round2, totalOrc, type CentroDespesa, type CustoMensal, type DB, type ItemCustoMensal, type Orcamento, percentualImposto } from "./store";
 
 export function novoCustoMensal(db: DB, mes: string): CustoMensal {
-  return { mes, faturamento: 0, impostos: 0, itens: db.contas.map((c) => ({ id: c.id, descricao: c.descricao, centro: c.centro ?? "variavel", valor: c.centro === "fixa" ? c.valorMensal ?? 0 : 0 })) };
+  return { mes, faturamento: 0, impostos: 0, itens: db.contas.map((c) => ({ id: c.id, descricao: c.descricao, centro: tipoConta(c), valor: tipoConta(c) === "fixa" ? c.valorMensal ?? 0 : 0 })) };
 }
 
 /** Números do mês calculados a partir do que já está lançado: pedidos aprovados, contas do Financeiro e impostos das Configurações. Nada é digitado à mão. */

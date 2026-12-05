@@ -58,7 +58,7 @@ use the editor.
 
 - Apply bulk process/material initialization through a versioned local migration, leaving subsequent edits intact; why: existing browser records need the requested baseline without overwriting future adjustments.
 - Pass quote payment method into shared price helpers, print, snapshots and freezing; why: credit pricing must agree across customer and internal views.
-- Initialize the fixed-expense template once on local hydration and allow explicit reapplication in Financeiro, matching normalized names and preserving installments, allocation flags and actual monthly ledgers; why: register the baseline without inventing debts or overwriting later edits.
+- Fixed-expense template: init once on hydration, explicit reapply in Financeiro by normalized name, preserving installments/flags/ledgers; why: no invented debts or overwritten edits.
 - Financeiro projects recurring fixed invoices for the selected month and persists each paid occurrence with its payment date in the existing installments; existing invoices take priority, undated templates require explicit scheduling, and payment never changes pricing costs. Keep cash-flow tabs separate from the derived monthly profit view to avoid duplicate entry screens.
 - Quote options link to products only: materials, processes and finishes each filter by their own `produtos` list (category fallback when empty); why: chained material→process→finish links were confusing to maintain.
 - CRM leads live in the local store (DB.leads) with fixed stages ETAPAS_CRM; why: same browser-local v1 as the rest of the app.
@@ -66,3 +66,4 @@ use the editor.
 
 - Pronto notices: src/lib/aviso-pronto.ts.
 - Painel break-even subtracts approved quotes' direct cost; why: real margins.
+- Bill fixed/variable = ContaPagar.tipo ?? centro everywhere; centro only shapes recurrence; why: reclassify without rebuilding installments.

@@ -112,8 +112,8 @@ export function resumoPainel(db: DB, periodo: PeriodoPainel, referencia: string)
   const faturamento = soma(aprovadosLista.map((o) => totalOrc(db, o)));
   const recebido = soma(recebimentosLista.map((o) => totalOrc(db, o)));
   const pago = soma(pagamentos.map((f) => f.parcela.valor));
-  const fixa = soma(faturas.filter((f) => f.conta.centro === "fixa").map((f) => f.parcela.valor));
-  const variavel = soma(faturas.filter((f) => f.conta.centro !== "fixa").map((f) => f.parcela.valor));
+  const fixa = soma(faturas.filter((f) => (f.conta.tipo ?? f.conta.centro) === "fixa").map((f) => f.parcela.valor));
+  const variavel = soma(faturas.filter((f) => (f.conta.tipo ?? f.conta.centro) !== "fixa").map((f) => f.parcela.valor));
   const despesasPorNome = new Map<string, number>();
   for (const fatura of faturas) despesasPorNome.set(fatura.conta.descricao, round2((despesasPorNome.get(fatura.conta.descricao) ?? 0) + fatura.parcela.valor));
   return {
