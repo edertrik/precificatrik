@@ -2,6 +2,8 @@ import { dataValida, faturasDoMes, type Fatura } from "./financeiro";
 import { round2, saldoOrc, totalOrc, type ContaPagar, type DB, type Orcamento } from "./store";
 
 export type PeriodoPainel = "dia" | "semana" | "mes" | "trimestre" | "ano";
+// O Painel abre sempre mostrando o dia; o usuário troca para semana/mês quando quiser.
+export const PERIODO_PADRAO: PeriodoPainel = "dia";
 export type IntervaloPainel = { inicio: string; fim: string };
 export type PontoEvolucao = IntervaloPainel & {
   rotulo: string;

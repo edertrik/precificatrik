@@ -9,7 +9,7 @@ import { PageHeader, Badge } from "@/components/kit";
 import { SaudeFinanceira } from "@/components/saude-financeira";
 import { DiagnosticoMarkup } from "@/components/diagnostico-markup";
 import { EvolucaoFinanceira } from "@/components/painel-graficos";
-import { alertasPainel, deslocarReferencia, evolucaoPainel, resumoPainel, type AlertaPainel, type PeriodoPainel } from "@/lib/painel";
+import { alertasPainel, deslocarReferencia, evolucaoPainel, PERIODO_PADRAO, resumoPainel, type AlertaPainel, type PeriodoPainel } from "@/lib/painel";
 import { brl, dataBR, saldoOrc, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
@@ -103,7 +103,7 @@ function AlertaItem({ alerta }: { alerta: AlertaPainel }) {
 
 function Painel() {
   const db = useDB();
-  const [periodo, setPeriodo] = useState<PeriodoPainel>("mes");
+  const [periodo, setPeriodo] = useState<PeriodoPainel>(PERIODO_PADRAO);
   // Same fixed date as the server snapshot until hydrated: server clocks differ and broke hydration.
   const [hoje, setHoje] = useState("2026-01-01");
   const [referencia, setReferencia] = useState("2026-01-01");

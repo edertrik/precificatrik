@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertasPainel, deslocarReferencia, evolucaoPainel, faturasNoPeriodo, intervaloPainel, resumoPainel } from "@/lib/painel";
+import { alertasPainel, deslocarReferencia, evolucaoPainel, faturasNoPeriodo, intervaloPainel, PERIODO_PADRAO, resumoPainel } from "@/lib/painel";
 import { seed, type ContaPagar, type Orcamento } from "@/lib/store";
 
 const pedido = (id: string, data: string, status: Orcamento["status"], valor: number, extra: Partial<Orcamento> = {}): Orcamento => ({
@@ -25,6 +25,11 @@ function dbExemplo() {
 }
 
 describe("painel gerencial", () => {
+  it("abre mostrando só o dia atual", () => {
+    expect(PERIODO_PADRAO).toBe("dia");
+    expect(intervaloPainel(PERIODO_PADRAO, "2026-12-05")).toEqual({ inicio: "2026-12-05", fim: "2026-12-05" });
+  });
+
   it("delimita semana, mês, trimestre e ano e navega sem estourar o último dia", () => {
     expect(intervaloPainel("dia", "2026-12-10")).toEqual({ inicio: "2026-12-10", fim: "2026-12-10" });
     expect(intervaloPainel("semana", "2026-12-10")).toEqual({ inicio: "2026-12-07", fim: "2026-12-13" });
