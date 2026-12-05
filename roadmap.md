@@ -109,3 +109,12 @@
 
 # Cadastros
 - [x] Cliente e fornecedor novos gravados com letras maiúsculas por padrão (nome, contato, endereço, observações); e-mail e telefones intactos.
+
+# Precificação e saúde real
+- [x] Confirmar Simples Nacional em 8,5% sem apagar outros impostos cadastrados.
+- [x] Criar termômetro mensal com margem real, prejuízo vermelho, lucro a partir de 1% verde e vendas necessárias para equilíbrio.
+- [x] Alertar quando as deduções e a margem configurada tornarem o preço inviável, sem aplicar cálculo alternativo silencioso.
+- [x] Mostrar o rateio de custo fixo também em reais no detalhamento do preço.
+- [x] Comparar o rateio atual com simulações por pedido e pontos de produção, sem alterar preços.
+- [x] Manter produtos próprios sem comissão; preservar somente a comissão especial dos terceirizados.
+- [x] Oferecer arredondamento comercial opcional, preservando e exibindo o valor original.

@@ -61,7 +61,9 @@ export function alertasMensais(custo: CustoMensal): AlertaMensal[] {
   const pe = pontoEquilibrio(custo);
   if (custo.faturamento > 0 && (pe === null ? r.total > 0 : custo.faturamento < pe))
     out.push({ tipo: "equilibrio", mensagem: pe === null ? "Variáveis e impostos consomem todo o faturamento: não há ponto de equilíbrio possível neste mês." : `Faturamento abaixo do ponto de equilíbrio (${brl(pe)}). Faltam ${brl(round2(pe - custo.faturamento))} em vendas.` });
-  if (r.lucro < 0) out.push({ tipo: "margem", mensagem: `Margem negativa: prejuízo de ${brl(-r.lucro)}${r.margem !== null ? ` (${r.margem.toLocaleString("pt-BR")}%)` : ""}.` });
+  const lucroReal = round2(r.lucro - (custo.custoDireto ?? 0));
+  const margemReal = custo.faturamento > 0 ? round2(lucroReal / custo.faturamento * 100) : null;
+  if (lucroReal < 0) out.push({ tipo: "margem", mensagem: `Margem negativa: prejuízo de ${brl(-lucroReal)}${margemReal !== null ? ` (${margemReal.toLocaleString("pt-BR")}%)` : ""}.` });
   return out;
 }
 
@@ -86,10 +88,23 @@ export function linhasReais(db: DB, orc: Orcamento) {
   });
 }
 
+export type FaixaTermometro = "sem-vendas" | "prejuizo" | "atencao" | "lucro";
+
+/** Cores e posição do termômetro: vermelho no prejuízo, amarelo entre 0 e 1%, verde a partir de 1%. */
+export function termometroMargem(margem: number | null) {
+  const faixa: FaixaTermometro = margem === null ? "sem-vendas" : margem < 0 ? "prejuizo" : margem < 1 ? "atencao" : "lucro";
+  const limitada = margem === null ? -20 : Math.min(40, Math.max(-20, margem));
+  const posicao = round2((limitada + 20) / 60 * 100);
+  const titulo = faixa === "sem-vendas" ? "Sem vendas no mês" : faixa === "prejuizo" ? "Vermelho: a empresa está no prejuízo" : faixa === "atencao" ? "Amarelo: ainda abaixo de 1% de lucro" : "Verde: a empresa está lucrando";
+  return { faixa, posicao, titulo };
+}
+
 /** Resumo de saúde financeira de um mês lançado. */
 export function saudeFinanceira(custo: CustoMensal) {
   const r = resultadoMensal(custo);
   const pe = pontoEquilibrio(custo);
   const lucro = round2(r.lucro - (custo.custoDireto ?? 0));
-  return { mes: custo.mes, faturamento: custo.faturamento, custoDireto: custo.custoDireto ?? 0, fixos: r.fixos, lucro, margem: custo.faturamento > 0 ? round2(lucro / custo.faturamento * 100) : null, pontoEquilibrio: pe, falta: pe === null ? null : round2(Math.max(0, pe - custo.faturamento)) };
+  const margem = custo.faturamento > 0 ? round2(lucro / custo.faturamento * 100) : null;
+  return { mes: custo.mes, faturamento: custo.faturamento, custoDireto: custo.custoDireto ?? 0, fixos: r.fixos, variaveis: r.variaveis, impostos: custo.impostos,
+    despesasTotais: round2(custo.faturamento - lucro), lucro, margem, pontoEquilibrio: pe, falta: pe === null ? null : round2(Math.max(0, pe - custo.faturamento)) };
 }

@@ -45,7 +45,7 @@ export function enderecoPessoa(p: Pessoa): string {
   const s = [p.logradouro, p.numero, p.complemento, p.bairro, local, p.cep ? `CEP ${p.cep}` : ""].filter(Boolean).join(", ");
   return s || p.endereco;
 }
-export type Produto = { id: string; nome: string; icone: string; /** Preço praticado no mercado (por m² ou unidade), só para comparação. */ precoMercado?: number } & CadastroExtra;
+export type Produto = { id: string; nome: string; icone: string; /** Preço praticado no mercado (por m² ou unidade), só para comparação. */ precoMercado?: number; /** Peso usado apenas na simulação de rateio por pontos; não altera o preço. */ pontosProducao?: number } & CadastroExtra;
 export type Material = {
   /** Processos em que o material aparece; vazio = todos. */
   processos?: string[];
@@ -187,6 +187,8 @@ export type Empresa = {
   precoMinimoItem?: number;
   /** Desconto progressivo pela área total da linha (m²). */
   descontosVolume?: { acimaM2: number; percentual: number }[];
+  /** Arredondamento opcional do preço sugerido, em reais (0,10; 0,50; 1,00). Zero preserva os centavos. */
+  arredondamentoComercial?: number;
 };
 
 export const ETAPAS_CRM = ["Contato", "Criação de Arte", "Aprovação", "Produção", "Pronto"] as const;
@@ -220,6 +222,8 @@ export type DB = {
   vinculosVersao?: number;
   /** Numeração única dos orçamentos antigos a partir de 2601. */
   numeracaoOrcamentosVersao?: number;
+  /** Confirmação única do Simples em 8,5% e produtos próprios sem comissão. */
+  precificacaoVersao?: number;
 };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
@@ -309,7 +313,7 @@ export function seed(dataBase: string = hoje()): DB {
     tema: "azul",
     pessoas, produtos, materiais, acabamentos, processos, orcamentos, contas,
     funcionarios: [{ id: "fu1", nome: "João (produção)", custoHora: 18 }],
-    impostos: [{ id: "i1", nome: "Simples Nacional", percentual: 6 }],
+    impostos: [{ id: "i1", nome: "Simples Nacional", percentual: 8.5 }],
     empresa: {
       nome: "Minha Gráfica Rápida", cnpj: "00.000.000/0001-00", telefone: "(11) 99999-0000",
       email: "contato@minhagrafica.com", endereco: "Rua Exemplo, 100 - São Paulo/SP", logo: "", margem: 40, custoFixoMensal: 6000,
@@ -326,7 +330,7 @@ const serverSnap = seed("2026-01-01");
 function inicializarDados(parsed: DB): DB {
   const catalogo = parsed.listaPlanilhaVersao === 1 ? parsed : somenteLista(importarCatalogo(parsed));
   const migrado = inicializarNumeracaoOrcamentos(aplicarVinculos(excluirForaDaLista(inicializarListaAtualizada(removerHoraFuncionario(inicializarModeloDespesasFixas(aplicarCustosSimplificados({ ...catalogo, tema: normalizeTheme(parsed.tema) })))))));
-  return sincronizarCustos(migrado);
+  return sincronizarCustos(confirmarPrecificacao(migrado));
 }
 
 function load(): DB {
@@ -411,11 +415,27 @@ function sincronizarCustos(db: DB): DB {
   return empresa === db.empresa ? db : { ...db, empresa };
 }
 
-export function percentualCustoFixo(db: DB): number {
+/** Percentual bruto do custo fixo; a composição o mostra mesmo quando a configuração é inviável. */
+export function percentualCustoFixoBruto(db: DB): number {
   const previsto = db.empresa.faturamentoPrevistoMensal || 0;
-  const custo = Math.max(0, db.empresa.custoFixoMensal || 0);
+  return previsto > 0 ? Math.max(0, db.empresa.custoFixoMensal || 0) / previsto : 0;
+}
+
+export function percentualCustoFixo(db: DB): number {
+  const percentual = percentualCustoFixoBruto(db);
   const impostos = percentualImposto(db) + percentualVariaveis(db);
-  return previsto > 0 && custo / previsto + impostos < 1 ? custo / previsto : 0;
+  return percentual + impostos < 1 ? percentual : 0;
+}
+
+/** Migração única: confirma a alíquota informada e retira comissão dos produtos próprios. */
+export function confirmarPrecificacao(db: DB): DB {
+  if (db.precificacaoVersao === 1) return db;
+  const temSimples = db.impostos.some((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional");
+  const impostos = temSimples
+    ? db.impostos.map((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional" ? { ...i, percentual: 8.5 } : i)
+    : [...db.impostos, { id: uid(), nome: "Simples Nacional", percentual: 8.5 }];
+  const despesasVariaveis = (db.empresa.despesasVariaveis ?? []).filter((d) => !/comiss/i.test(d.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()));
+  return { ...db, precificacaoVersao: 1, impostos, empresa: { ...db.empresa, comissao: 0, despesasVariaveis } };
 }
 
 export const materiaisLinha = (l: LinhaOrc) => [l.materialId, ...(l.materiaisExtras ?? [])].filter((x, i, a) => x && a.indexOf(x) === i);
@@ -503,6 +523,12 @@ export function descontoVolume(db: DB, l: LinhaOrc): number {
   return faixa ? Math.min(0.9, Math.max(0, faixa.percentual) / 100) : 0;
 }
 
+/** Arredonda para o múltiplo comercial mais próximo; zero mantém o valor original. */
+export function arredondarPreco(db: DB, valor: number): number {
+  const passo = Math.max(0, db.empresa.arredondamentoComercial ?? 0);
+  return passo > 0 ? round2(Math.round(valor / passo) * passo) : round2(valor);
+}
+
 /** Composição do preço sugerido de uma linha, para conferência na tela. */
 export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | "") {
   const area = cobraPorM2(db, l) ? areaLinha(l) : 1;
@@ -517,23 +543,30 @@ export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""
     // Preço = custo do terceiro + margem, com a nota fiscal e a comissão descontadas do preço de venda.
     const t = regraTerceiro(db);
     const ded = t.nota + t.comissao;
-    const preco = round2(custo * (1 + t.margem) / (ded < 1 ? 1 - ded : 1));
+    const original = round2(custo * (1 + t.margem) / (ded < 1 ? 1 - ded : 1));
+    const preco = arredondarPreco(db, original);
     return { terceiro: true, material: round2(material), processo: 0, acabamento: round2(custo - material), custo: round2(custo),
       pImposto: 0, pFixo: 0, pVariaveis: 0, pCartao: 0, pNota: t.nota, pComissao: t.comissao, margem: round2(t.margem * 100), margemSobreVenda: false,
-      precoCalculado: preco, pDesconto: 0, minimoAplicado: false, precoUnit: preco };
+      inviavel: ded >= 1, custoFixoValor: 0, precoCalculado: original, precoOriginal: original, pDesconto: 0, minimoAplicado: false,
+      arredondamentoAplicado: preco !== original, precoUnit: preco };
   }
   const proc = db.processos.find((p) => p.id === l.processoId);
   const processo = precoProcesso(proc, area, l);
-  const pImposto = percentualImposto(db), pFixo = percentualCustoFixo(db), pVariaveis = percentualVariaveis(db), pCartao = taxaCredito(db, forma) / 100;
-  const precoCalc = precoCalculado(db, custo, pImposto + pFixo + pVariaveis + pCartao);
+  const pImposto = percentualImposto(db), pFixo = percentualCustoFixoBruto(db), pVariaveis = percentualVariaveis(db), pCartao = taxaCredito(db, forma) / 100;
+  const deducoes = pImposto + pFixo + pVariaveis + pCartao;
+  const inviavel = db.empresa.margemSobreVenda ? deducoes + Math.max(0, db.empresa.margem) / 100 >= 1 : deducoes >= 1;
+  const precoCalc = precoCalculado(db, custo, deducoes);
   const pDesconto = descontoVolume(db, l);
   const comDesconto = round2(precoCalc * (1 - pDesconto));
   const minimo = Math.max(0, db.empresa.precoMinimoItem || 0);
   const minimoUnit = minimo > 0 && l.quant > 0 ? round2(minimo / l.quant) : 0;
   const minimoAplicado = custo > 0 && minimoUnit > comDesconto;
+  const original = minimoAplicado ? minimoUnit : comDesconto;
+  const precoFinal = arredondarPreco(db, original);
   return { terceiro: false, material: round2(material), processo: round2(processo), acabamento: round2(custo - material - processo), custo: round2(custo),
     pImposto, pFixo, pVariaveis, pCartao, pNota: 0, pComissao: 0, margem: db.empresa.margem, margemSobreVenda: !!db.empresa.margemSobreVenda,
-    precoCalculado: precoCalc, pDesconto, minimoAplicado, precoUnit: minimoAplicado ? minimoUnit : comDesconto };
+    inviavel, custoFixoValor: round2(precoCalc * pFixo), precoCalculado: precoCalc, precoOriginal: original, pDesconto, minimoAplicado,
+    arredondamentoAplicado: precoFinal !== original, precoUnit: precoFinal };
 }
 
 function precoCalculado(db: DB, custo: number, deducoes: number): number {

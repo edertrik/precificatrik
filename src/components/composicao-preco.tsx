@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { brl, cobraPorM2, composicaoPreco, precoUnit, useDB, type FormaPagamento, type LinhaOrc } from "@/lib/store";
 
@@ -24,6 +24,7 @@ export function ComposicaoPreco({ linha, forma }: { linha: LinhaOrc; forma?: For
       </PopoverTrigger>
       <PopoverContent className="w-80 text-sm" collisionPadding={12}>
         <h4 className="mb-2 font-semibold">Composição (por unidade)</h4>
+        {c.inviavel && <p role="alert" className="mb-3 flex gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs text-destructive"><AlertTriangle size={15} className="mt-0.5 shrink-0" />A soma de custo fixo, impostos, despesas e margem não cabe na venda. O valor abaixo é só uma referência e não garante a margem; ajuste as Configurações.</p>}
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
           {!c.terceiro && <><dt>Material (com perda)</dt><dd className="text-right">{brl(c.material)}</dd></>}
           {c.terceiro ? <><dt>Material (preço do terceiro)</dt><dd className="text-right">{brl(c.material)}</dd></> : <></>}
@@ -34,7 +35,7 @@ export function ComposicaoPreco({ linha, forma }: { linha: LinhaOrc; forma?: For
             <dt>Nota fiscal (terceirizado)</dt><dd className="text-right">{pct(c.pNota)}</dd>
             <dt>Comissão</dt><dd className="text-right">{pct(c.pComissao)}</dd>
           </> : <>
-            <dt>Custo fixo (salários incluídos)</dt><dd className="text-right">{pct(c.pFixo)}</dd>
+            <dt>Custo fixo (salários incluídos)</dt><dd className="text-right">{pct(c.pFixo)} · {brl(c.custoFixoValor)}</dd>
             <dt>Simples Nacional</dt><dd className="text-right">{pct(c.pImposto)}</dd>
           </>}
           {c.pVariaveis > 0 && <><dt>Despesas variáveis</dt><dd className="text-right">{pct(c.pVariaveis)}</dd></>}
@@ -42,8 +43,9 @@ export function ComposicaoPreco({ linha, forma }: { linha: LinhaOrc; forma?: For
           <dt>Margem {c.margemSobreVenda ? "sobre a venda" : "sobre o custo"}</dt><dd className="text-right">{c.margem}%</dd>
           <dt className="font-semibold">Preço calculado</dt><dd className="text-right font-semibold">{brl(c.precoCalculado)}</dd>
           {c.pDesconto > 0 && <><dt>Desconto por volume</dt><dd className="text-right">−{pct(c.pDesconto)}</dd></>}
-          {c.minimoAplicado && <><dt>Valor mínimo do item aplicado</dt><dd className="text-right">{brl(c.precoUnit)}</dd></>}
-          <dt className="font-semibold">Preço sugerido</dt><dd className="text-right font-semibold">{brl(c.precoUnit)}</dd>
+          {c.minimoAplicado && <><dt>Valor mínimo do item aplicado</dt><dd className="text-right">{brl(c.precoOriginal)}</dd></>}
+          {c.arredondamentoAplicado && <><dt>Antes do arredondamento</dt><dd className="text-right">{brl(c.precoOriginal)}</dd></>}
+          <dt className="font-semibold">Preço sugerido{c.arredondamentoAplicado ? " arredondado" : ""}</dt><dd className="text-right font-semibold">{brl(c.precoUnit)}</dd>
         </dl>
         {dif !== null ? (
           <p className="mt-2 rounded-md bg-secondary p-2 text-xs">

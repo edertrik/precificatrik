@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { themes, normalizeTheme } from "@/lib/themes";
 import { Field, PageHeader } from "@/components/kit";
 import { DiagnosticoMarkup } from "@/components/diagnostico-markup";
+import { ComparativoRateio } from "@/components/comparativo-rateio";
 import { buscarCNPJ, percentualCustoFixo, resetDemo, uid, update, useDB, type Empresa } from "@/lib/store";
 import { preencherEmpresaCNPJ } from "@/lib/company";
 
@@ -107,8 +108,7 @@ function Config() {
             <Field label="Margem de lucro (%)"><input className="field" type="number" value={e.margem} onChange={(x) => setE("margem", +x.target.value)} /></Field>
             <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={e.margemSobreVenda ?? false} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, margemSobreVenda: x.target.checked } }))} />Margem como lucro sobre o preço de venda</label>
             <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{e.margemSobreVenda ? `Ex.: custo R$ 100 com ${e.margem}% → lucro de ${e.margem}% do preço final.` : "Hoje a margem é um acréscimo sobre o custo. Ative para que ela seja o lucro real sobre a venda."}</p>
-            <Field label="Comissão de venda (%)"><input className="field" type="number" min={0} step="0.1" value={e.comissao ?? 0} onChange={(x) => setE("comissao", Math.max(0, +x.target.value))} /></Field>
-            <div />
+            <p className="col-span-2 rounded-md bg-secondary p-3 text-xs text-muted-foreground">Produtos próprios: <strong className="text-foreground">sem comissão</strong>. A comissão de 3% continua somente na regra de terceirizados abaixo.</p>
             <h3 className="col-span-2 mt-2 text-sm font-semibold">Taxas e impostos (%)</h3>
             {(["Cartão de crédito", "Pix"] as const).map((f) => <Field key={f} label={`Taxa ${f} (%)`}><input aria-label={`Taxa ${f}`} className="field" type="number" min={0} step="0.01" value={e.taxasPagamento?.[f] ?? 0} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, taxasPagamento: { ...d.empresa.taxasPagamento, [f]: Math.max(0, +x.target.value) } } }))} /></Field>)}
             <Field label="Simples Nacional (%)" className="col-span-2"><input aria-label="Simples Nacional (%)" className="field" type="number" min={0} step="0.01" value={simples?.percentual ?? 0} onChange={(x) => {
@@ -118,8 +118,9 @@ function Config() {
             <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={e.custoFixoAutomatico ?? false} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, custoFixoAutomatico: x.target.checked } }))} />Somar despesas fixas do Financeiro</label>
             <Field label="Custo fixo mensal (R$)"><input className="field" type="number" min={0} step="0.01" readOnly={e.custoFixoAutomatico} value={e.custoFixoMensal} onChange={(x) => setE("custoFixoMensal", Math.max(0, +x.target.value))} /></Field>
             <Field label="Faturamento previsto mensal (R$)"><input className="field" type="number" min={0} step="0.01" value={e.faturamentoPrevistoMensal ?? 0} onChange={(x) => setE("faturamentoPrevistoMensal", Math.max(0, +x.target.value))} /></Field>
+            <Field label="Arredondamento do preço sugerido"><select aria-label="Arredondamento do preço sugerido" className="field" value={e.arredondamentoComercial ?? 0} onChange={(x) => setE("arredondamentoComercial", +x.target.value)}><option value={0}>Não arredondar</option><option value={0.1}>Para os 10 centavos mais próximos</option><option value={0.5}>Para os 50 centavos mais próximos</option><option value={1}>Para o real mais próximo</option></select></Field>
             <div className="col-span-2 text-sm text-muted-foreground">Custo fixo sobre as vendas: {(custoPercentual * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%</div>
-            {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">Informe um faturamento previsto maior que o custo fixo, com espaço para os impostos; o rateio ainda não está aplicado aos preços.</p>}
+            {e.custoFixoMensal > 0 && custoPercentual === 0 && <p role="alert" className="col-span-2 text-sm text-destructive">A configuração atual não deixa espaço para custo fixo, impostos, despesas e margem. O detalhamento do item mostrará um alerta e o valor não garantirá a margem.</p>}
             <h3 className="col-span-2 mt-2 text-sm font-semibold">Itens terceirizados (processo Terceiro)</h3>
             <Field label="Margem sobre o custo do terceiro (%)"><input aria-label="Margem terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroMargem ?? 30} onChange={(x) => setE("terceiroMargem", Math.max(0, +x.target.value))} /></Field>
             <Field label="Nota fiscal (%)"><input aria-label="Nota fiscal terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroNota ?? 10} onChange={(x) => setE("terceiroNota", Math.max(0, +x.target.value))} /></Field>
@@ -136,6 +137,7 @@ function Config() {
               </div>; })}
             <p className="col-span-2 text-xs text-muted-foreground">Salários, encargos e pró-labore entram no custo fixo do Financeiro; não há cobrança por hora de funcionário.</p>
             <div className="col-span-2"><DiagnosticoMarkup /></div>
+            <div className="col-span-2"><ComparativoRateio /></div>
           </div>
         </div>
       </div>
