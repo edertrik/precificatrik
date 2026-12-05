@@ -626,6 +626,15 @@ export function congelarOrcamento(db: DB, o: Orcamento): Orcamento {
   return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l, o.pagamento?.forma), subtotal: subtotal(db, l, o.pagamento?.forma) } }) };
 }
 
+/** Refaz só o custo guardado de um pedido aprovado com os cadastros atuais; preço e subtotal aprovados não mudam. */
+export function recalcularCustoPedido(db: DB, id: string): DB {
+  return { ...db, orcamentos: db.orcamentos.map((o) => o.id !== id ? o : { ...o, linhas: o.linhas.map((l) => {
+    if (!l.congelado) return l;
+    const { congelado, ...livre } = l;
+    return { ...l, congelado: { ...congelado, custo: custoLinha(db, livre) } };
+  }) }) };
+}
+
 export const NUMERO_INICIAL_ORCAMENTO = 2601;
 
 /** Renumera uma única vez os orçamentos existentes, mantendo sua ordem e todos os demais dados. */

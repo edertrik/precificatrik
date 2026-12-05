@@ -118,3 +118,16 @@ export function pedidosCustoAcimaDoPreco(db: DB, mes: string) {
   return receitasDoMes(db.orcamentos, mes).map((o) => ({ id: o.id, numero: o.numero, total: totalOrc(db, o),
     custo: round2(o.linhas.reduce((t, l) => t + custoLinha(db, l) * (l.quant || 0), 0)) })).filter((p) => p.custo > p.total);
 }
+
+/** Custo dos itens por pedido aprovado do mês (maior primeiro), com o custo guardado e o custo pelos cadastros atuais. */
+export function custoPorPedido(db: DB, mes: string) {
+  return receitasDoMes(db.orcamentos, mes).map((o) => {
+    const linhas = o.linhas.map((l) => {
+      const { congelado: _c, ...livre } = l;
+      return { id: l.id, nome: db.produtos.find((p) => p.id === l.produtoId)?.nome ?? "Item", quant: l.quant || 0,
+        custo: round2(custoLinha(db, l) * (l.quant || 0)), custoAtual: round2(custoLinha(db, livre) * (l.quant || 0)) };
+    }).sort((a, b) => b.custo - a.custo);
+    const custo = round2(linhas.reduce((s, l) => s + l.custo, 0));
+    return { id: o.id, numero: o.numero, total: totalOrc(db, o), custo, custoAtual: round2(linhas.reduce((s, l) => s + l.custoAtual, 0)), linhas };
+  }).sort((a, b) => b.custo - a.custo);
+}

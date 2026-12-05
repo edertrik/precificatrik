@@ -137,3 +137,15 @@ describe("custos do mês calculados a partir do que já está lançado", () => {
     expect(r.variaveis).toBe(round2(2000 + 450 + totalOrc(db, db.orcamentos[0]!) * 0.02));
   });
 });
+
+import { recalcularCustoPedido as _rc } from "@/lib/store";
+import { custoPorPedido as _cp } from "@/lib/custos-mensais";
+import { describe } from "vitest";
+describe("custo por pedido", () => {
+  it("recalcular muda só o custo guardado, não o preço", () => {
+    const db: any = { produtos: [], materiais: [], processos: [], acabamentos: [], orcamentos: [{ id: "o", linhas: [{ id: "l", quant: 2, produtoId: "", materialId: "", processoId: "", acabamentoIds: [], altura: 0, largura: 0, congelado: { custo: 999, preco: 50, subtotal: 100 } }] }] };
+    const r = _rc(db, "o");
+    expect(r.orcamentos[0]?.linhas[0]?.congelado).toEqual({ custo: 0, preco: 50, subtotal: 100 });
+    expect(typeof _cp).toBe("function");
+  });
+});

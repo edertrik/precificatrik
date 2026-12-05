@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { AlertTriangle, Thermometer } from "lucide-react";
 import { Field, PageHeader } from "@/components/kit";
-import { brl, useDB } from "@/lib/store";
-import { alertasMensais, custosDoMes, pedidosCustoAcimaDoPreco, saudeFinanceira, termometroMargem } from "@/lib/custos-mensais";
+import { brl, recalcularCustoPedido, update, useDB } from "@/lib/store";
+import { alertasMensais, custoPorPedido, custosDoMes, pedidosCustoAcimaDoPreco, saudeFinanceira, termometroMargem } from "@/lib/custos-mensais";
 
 export function SaudeFinanceira() {
   const db = useDB();
@@ -12,6 +12,7 @@ export function SaudeFinanceira() {
   const s = saudeFinanceira(custo);
   const termometro = termometroMargem(s.margem);
   const suspeitos = pedidosCustoAcimaDoPreco(db, mes);
+  const porPedido = custoPorPedido(db, mes);
   const [ano, m] = mes.split("-");
   const nomeMes = new Date(Number(ano), Number(m) - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const pct = s.pontoEquilibrio !== null && s.pontoEquilibrio > 0 ? Math.min(100, (s.faturamento / s.pontoEquilibrio) * 100) : s.faturamento > 0 ? 100 : 0;
@@ -62,6 +63,20 @@ export function SaudeFinanceira() {
     </section>
     {suspeitos.length > 0 && <div role="alert" className="mb-4 rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive"><p className="flex items-start gap-2 font-medium"><AlertTriangle size={16} className="mt-0.5 shrink-0" />Pedidos com custo dos itens maior que o preço de venda — confira os cadastros desses pedidos:</p>
       <ul className="mt-2 list-disc pl-8">{suspeitos.map((p) => <li key={p.id}>Pedido {p.numero}: custo {brl(p.custo)} · venda {brl(p.total)}</li>)}</ul></div>}
+    {porPedido.length > 0 && <section aria-label="Custo dos itens por pedido" className="card-glow mb-6 p-4">
+      <h3 className="mb-1 font-semibold">Custo dos itens por pedido</h3>
+      <p className="mb-3 text-xs text-muted-foreground">Do mais caro para o mais barato. "Custo pelos cadastros de hoje" mostra quanto daria com os preços atuais dos itens.</p>
+      <div className="overflow-x-auto"><table className="w-full text-sm">
+        <thead><tr className="text-left text-muted-foreground"><th className="py-1 pr-3">Pedido / item</th><th className="py-1 pr-3 text-right">Qtd.</th><th className="py-1 pr-3 text-right">Venda</th><th className="py-1 pr-3 text-right">Custo guardado</th><th className="py-1 pr-3 text-right">Custo pelos cadastros de hoje</th><th /></tr></thead>
+        <tbody>{porPedido.map((p) => <Fragment key={p.id}>
+          <tr className={`border-t font-medium ${p.custo > p.total ? "text-destructive" : ""}`}>
+            <td className="py-2 pr-3">Pedido {p.numero}</td><td /><td className="py-2 pr-3 text-right">{brl(p.total)}</td><td className="py-2 pr-3 text-right">{brl(p.custo)}</td><td className="py-2 pr-3 text-right">{brl(p.custoAtual)}</td>
+            <td className="py-2 text-right">{Math.abs(p.custoAtual - p.custo) >= 0.01 && <button type="button" className="btn btn-ghost text-xs" onClick={() => { if (confirm(`Atualizar o custo do pedido ${p.numero} de ${brl(p.custo)} para ${brl(p.custoAtual)}? O preço de venda não muda.`)) update((d) => recalcularCustoPedido(d, p.id)); }}>Atualizar custo</button>}</td>
+          </tr>
+          {p.linhas.map((l) => <tr key={l.id} className="text-muted-foreground"><td className="py-1 pl-4 pr-3">{l.nome}</td><td className="py-1 pr-3 text-right">{l.quant}</td><td /><td className="py-1 pr-3 text-right">{brl(l.custo)}</td><td className="py-1 pr-3 text-right">{brl(l.custoAtual)}</td><td /></tr>)}
+        </Fragment>)}</tbody>
+      </table></div>
+    </section>}
     {s.faturamento <= 0 && <p className="text-sm text-muted-foreground">Nenhum pedido aprovado neste mês: o faturamento vem dos orçamentos aprovados.</p>}
     {alertasMensais(custo).map((a) => <p key={a.tipo} role="alert" className="mb-2 flex items-start gap-2 rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{a.mensagem}</p>)}
   </div>;
