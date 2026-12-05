@@ -1,4 +1,4 @@
-import { faturasDoMes, receitasDoMes } from "./financeiro";
+import { faturasDoMes, receitasDoMes, tipoConta } from "./financeiro";
 import { despesaDeImposto } from "./diagnostico-markup";
 import { custoLinha, precoUnit, round2, totalOrc, type CentroDespesa, type CustoMensal, type DB, type ItemCustoMensal, type Orcamento, percentualImposto } from "./store";
 
@@ -12,13 +12,14 @@ export function custosDoMes(db: DB, mes: string): CustoMensal {
   const faturamento = round2(aprovados.reduce((s, o) => s + totalOrc(db, o), 0));
   const custoDireto = round2(aprovados.reduce((s, o) => s + o.linhas.reduce((t, l) => t + custoLinha(db, l) * (l.quant || 0), 0), 0));
   const pctImp = percentualImposto(db);
-  const fixos: ItemCustoMensal[] = faturasDoMes(db.contas, mes)
-    .filter((f) => f.conta.centro === "fixa" && !despesaDeImposto(f.conta.descricao))
-    .map((f) => ({ id: `${f.conta.id}-${f.parcela.vencimento}`, descricao: f.conta.descricao, centro: "fixa" as CentroDespesa, valor: Math.max(0, f.parcela.valor) }));
+  // Todas as contas do mês (pagas e em aberto), separadas pela classificação fixa/variável do Financeiro.
+  const contas: ItemCustoMensal[] = faturasDoMes(db.contas, mes)
+    .filter((f) => !despesaDeImposto(f.conta.descricao))
+    .map((f) => ({ id: `${f.conta.id}-${f.parcela.vencimento}-${f.indice}`, descricao: f.conta.descricao, centro: tipoConta(f.conta), valor: Math.max(0, f.parcela.valor), pago: f.parcela.paga }));
   const variaveis: ItemCustoMensal[] = (db.empresa.despesasVariaveis ?? [])
     .filter((d) => Math.max(0, d.percentual) > 0)
     .map((d) => ({ id: `var-${d.nome}`, descricao: `${d.nome} (${d.percentual.toLocaleString("pt-BR")}%)`, centro: "variavel" as CentroDespesa, valor: round2(faturamento * Math.max(0, d.percentual) / 100) }));
-  return { mes, faturamento, impostos: round2(faturamento * pctImp), itens: [...fixos, ...variaveis], custoDireto };
+  return { mes, faturamento, impostos: round2(faturamento * pctImp), itens: [...contas, ...variaveis], custoDireto };
 }
 
 export function resultadoMensal(custo: CustoMensal) {
@@ -105,6 +106,15 @@ export function saudeFinanceira(custo: CustoMensal) {
   const pe = pontoEquilibrio(custo);
   const lucro = round2(r.lucro - (custo.custoDireto ?? 0));
   const margem = custo.faturamento > 0 ? round2(lucro / custo.faturamento * 100) : null;
+  const contas = custo.itens.filter((i) => i.pago !== undefined);
+  const pagas = round2(contas.filter((i) => i.pago).reduce((t, i) => t + i.valor, 0));
   return { mes: custo.mes, faturamento: custo.faturamento, custoDireto: custo.custoDireto ?? 0, fixos: r.fixos, variaveis: r.variaveis, impostos: custo.impostos,
-    despesasTotais: round2(custo.faturamento - lucro), lucro, margem, pontoEquilibrio: pe, falta: pe === null ? null : round2(pe - custo.faturamento) };
+    /** Só despesas (fixas + variáveis); custo dos itens e impostos aparecem à parte. */
+    despesasTotais: round2(r.fixos + r.variaveis), contasPagas: pagas, contasAbertas: round2(contas.reduce((t, i) => t + i.valor, 0) - pagas), lucro, margem, pontoEquilibrio: pe, falta: pe === null ? null : round2(pe - custo.faturamento) };
+}
+
+/** Pedidos aprovados do mês cujo custo dos itens passa do preço de venda: indica custo congelado ou cadastro a revisar. */
+export function pedidosCustoAcimaDoPreco(db: DB, mes: string) {
+  return receitasDoMes(db.orcamentos, mes).map((o) => ({ id: o.id, numero: o.numero, total: totalOrc(db, o),
+    custo: round2(o.linhas.reduce((t, l) => t + custoLinha(db, l) * (l.quant || 0), 0)) })).filter((p) => p.custo > p.total);
 }

@@ -19,7 +19,7 @@ describe("termômetro da saúde financeira", () => {
       { id: "v", descricao: "Variáveis", centro: "variavel", valor: 150 },
     ] });
     expect(s.lucro).toBe(700);
-    expect(s.despesasTotais).toBe(2300);
+    expect(s.despesasTotais).toBe(1150);
     expect(s.margem).toBe(23.33);
   });
 

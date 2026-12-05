@@ -7,7 +7,7 @@ import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit
 import { NovoClienteModal } from "@/components/cliente-form";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
-import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, mesValido, pagarFatura, receitasDoMes, resumoDespesasDoMes, type Fatura } from "@/lib/financeiro";
+import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, mesValido, pagarFatura, receitasDoMes, resumoDespesasDoMes, tipoConta, type Fatura } from "@/lib/financeiro";
 import { camposBuscaPessoa, brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
@@ -29,7 +29,7 @@ function Financeiro() {
   const [nova, setNova] = useState(false);
   const [novoFornecedor, setNovoFornecedor] = useState(false);
   const [editarId, setEditarId] = useState<string | null>(null);
-  const novoForm = (centro: CentroDespesa = "fixa") => ({ descricao: "", fornecedorId: "", centro, total: 0, parcelas: 1, primeiro: `${mes}-14`, vencimentos: [`${mes}-14`] });
+  const novoForm = (centro: CentroDespesa = "fixa") => ({ descricao: "", fornecedorId: "", centro, tipo: centro as CentroDespesa, total: 0, parcelas: 1, primeiro: `${mes}-14`, vencimentos: [`${mes}-14`] });
   const [form, setForm] = useState(() => novoForm());
   const contaEditada = db.contas.find((c) => c.id === editarId);
   const temParcelasPagas = contaEditada?.parcelas.some((p) => p.paga) ?? false;
@@ -43,7 +43,7 @@ function Financeiro() {
   const abrirNova = (centro: CentroDespesa) => { setEditarId(null); setForm(novoForm(centro)); setNova(true); };
   const editar = (c: ContaPagar) => {
     setEditarId(c.id);
-    setForm({ ...novoForm(c.centro ?? "variavel"), descricao: c.descricao, fornecedorId: c.fornecedorId,
+    setForm({ ...novoForm(c.centro ?? "variavel"), tipo: tipoConta(c), descricao: c.descricao, fornecedorId: c.fornecedorId,
       total: c.centro === "fixa" ? c.valorMensal ?? c.parcelas[0]?.valor ?? 0 : Math.round(c.parcelas.reduce((s, p) => s + p.valor, 0) * 100) / 100,
       parcelas: c.centro === "fixa" ? 1 : Math.max(1, c.parcelas.length),
       vencimentos: c.parcelas.length ? c.parcelas.map((p) => p.vencimento) : [`${mes}-14`],
@@ -57,7 +57,7 @@ function Financeiro() {
     if (!form.descricao.trim() || !Number.isFinite(form.total) || form.total <= 0 || !vencimentosValidos || form.parcelas < 1 || form.parcelas > 48) { toast.error("Preencha descrição, valor e a data de cada parcela"); return; }
     try { update((d) => {
       const existente = d.contas.find((c) => c.id === editarId);
-      const conta: ContaPagar = existente ? editarConta(existente, form) : { id: uid(), descricao: form.descricao.trim(), fornecedorId: form.fornecedorId,
+      const conta: ContaPagar = existente ? { ...editarConta(existente, form), tipo: form.tipo } : { id: uid(), tipo: form.centro, descricao: form.descricao.trim(), fornecedorId: form.fornecedorId,
         centro: form.centro, valorMensal: form.centro === "fixa" ? form.total : 0,
         parcelas: form.centro === "fixa" ? [] : gerarParcelasEmDatas(form.total, form.vencimentos),
         ...(form.centro === "fixa" ? { recorrencia: { inicio: form.primeiro, dia: Number(form.primeiro.slice(8, 10)) } } : {}),
@@ -104,8 +104,10 @@ function Financeiro() {
           update(aplicarModeloDespesasFixas); toast.success("Modelo de despesas fixas aplicado");
         }}><ListRestart size={16} />Aplicar modelo de despesas fixas</Button></div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-semibold">Contas por vencimento</h2><div className="flex items-center gap-3 text-xs text-muted-foreground"><span className="flex items-center gap-1"><Repeat size={14} className="text-primary" />Fixa</span><span className="flex items-center gap-1"><Receipt size={14} className="text-warning" />Variável</span><Button onClick={() => abrirNova("fixa")}><Plus size={16} />Nova despesa</Button></div></div>
+        <div className="grid gap-6 lg:grid-cols-2">{([["variavel", "Contas variáveis"], ["fixa", "Contas fixas"]] as const).map(([tipo, titulo]) => { const lista = faturas.filter((f) => tipoConta(f.conta) === tipo); return <section key={tipo} aria-label={titulo} className="min-w-0">
+        <h3 className="mb-2 flex items-center justify-between gap-2 font-semibold"><span className="flex items-center gap-2">{tipo === "fixa" ? <Repeat size={16} className="text-primary" /> : <Receipt size={16} className="text-warning" />}{titulo}</span><span className="text-sm font-normal text-muted-foreground">{brl(lista.reduce((t, f) => t + f.parcela.valor, 0))}</span></h3>
         <div className="overflow-x-auto"><table className="tbl"><thead><tr><th /><th>Vencimento</th><th>Despesa</th><th>Valor</th><th>Situação</th><th /></tr></thead><tbody>
-          {faturas.filter((f) => vista === "pagas" ? f.parcela.paga : vista === "apagar" ? !f.parcela.paga : true).map((f) => { const fixa = f.conta.centro === "fixa"; return <tr key={`${f.conta.id}-${f.parcela.vencimento}-${f.indice}`}>
+          {lista.filter((f) => vista === "pagas" ? f.parcela.paga : vista === "apagar" ? !f.parcela.paga : true).map((f) => { const fixa = tipo === "fixa"; return <tr key={`${f.conta.id}-${f.parcela.vencimento}-${f.indice}`}>
             <td className="w-8">{(() => { const cor = f.parcela.paga ? "bg-success/15 text-success" : f.parcela.vencimento < hoje ? "bg-destructive/15 text-destructive" : "bg-warning/20 text-warning"; return <span className={`inline-flex h-8 w-8 items-center justify-center rounded-full ${cor}`}>{fixa ? <Repeat size={16} aria-label="Conta fixa" /> : <Receipt size={16} aria-label="Conta variável" />}</span>; })()}</td>
             <td className="whitespace-nowrap">{dataBR(f.parcela.vencimento)}</td>
             <td><div className="font-medium">{f.conta.descricao}</div><div className="text-xs text-muted-foreground">{nome(f.conta.fornecedorId)}{f.parcela.paga && f.parcela.dataPagamento ? ` · Pago em ${dataBR(f.parcela.dataPagamento)}` : ""}</div></td>
@@ -119,8 +121,8 @@ function Financeiro() {
               <Button variant="ghost" size="icon" aria-label={`Editar ${f.conta.descricao}`} title="Editar despesa" onClick={() => editar(f.conta)}><Pencil size={14} /></Button>
               <Button variant="ghost" size="icon" aria-label={`Excluir ${f.conta.descricao}`} title="Excluir despesa" onClick={() => confirm("Excluir esta despesa e seu histórico de pagamentos?") && update((d) => ({ ...d, contas: d.contas.filter((c) => c.id !== f.conta.id) }))}><Trash2 size={14} /></Button>
             </div></td></tr>; })}
-          {!faturas.length && <tr><td colSpan={6} className="text-muted-foreground">Nenhuma conta neste mês.</td></tr>}
-        </tbody></table></div>
+          {!lista.length && <tr><td colSpan={6} className="text-muted-foreground">Nenhuma conta neste mês.</td></tr>}
+        </tbody></table></div></section>; })}</div>
         {fixasSemVencimento.length > 0 && <section className="mt-6"><h3 className="mb-2 font-semibold">Fixas sem vencimento definido</h3>
           {fixasSemVencimento.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 border-b py-2"><div className="flex min-w-0 items-center gap-2"><Repeat size={16} className="text-primary" /><span className="break-words">{c.descricao}</span><span className="text-sm text-muted-foreground">{brl(c.valorMensal ?? 0)}/mês</span></div><div className="flex shrink-0 items-center gap-1"><Button size="sm" variant="outline" onClick={() => editar(c)}>Definir vencimento</Button><Button size="sm" variant="ghost" aria-label={`Excluir ${c.descricao}`} title="Excluir esta conta que não existe mais" onClick={() => { if (confirm(`Excluir a despesa fixa “${c.descricao}”?`)) update((d) => excluirConta(d, c.id)); }}><Trash2 size={14} />Excluir</Button></div></div>)}
         </section>}
@@ -128,7 +130,8 @@ function Financeiro() {
     {vista === "calendario" && <Calendario mes={mes} hoje={hoje} faturas={faturas.filter((f) => !f.parcela.paga)} pagamentos={pagamentos} pago={quitado} receitas={receitasMes} total={(o) => totalOrc(db, o)} nome={nome} />}
     <Modal open={nova && !novoFornecedor} onClose={() => setNova(false)} title={editarId ? `Editar despesa ${form.centro === "fixa" ? "fixa" : "variável"}` : "Nova despesa"}>
       <div className="grid grid-cols-2 gap-3">
-        {!editarId && <Field label="Tipo de conta" className="col-span-2"><div className="grid grid-cols-2 gap-2">{(["fixa", "variavel"] as const).map((c) => <Button key={c} type="button" variant={form.centro === c ? "default" : "outline"} onClick={() => setForm({ ...form, centro: c })}>{c === "fixa" ? <><Repeat size={16} />Fixa (todo mês)</> : <><Receipt size={16} />Variável</>}</Button>)}</div></Field>}
+        {editarId && <Field label="Classificação (coluna e Painel)" className="col-span-2"><div className="grid grid-cols-2 gap-2">{(["variavel", "fixa"] as const).map((c) => <Button key={c} type="button" variant={form.tipo === c ? "default" : "outline"} onClick={() => setForm({ ...form, tipo: c })}>{c === "fixa" ? <><Repeat size={16} />Fixa</> : <><Receipt size={16} />Variável</>}</Button>)}</div></Field>}
+        {!editarId && <Field label="Tipo de conta" className="col-span-2"><div className="grid grid-cols-2 gap-2">{(["fixa", "variavel"] as const).map((c) => <Button key={c} type="button" variant={form.centro === c ? "default" : "outline"} onClick={() => setForm({ ...form, centro: c, tipo: c })}>{c === "fixa" ? <><Repeat size={16} />Fixa (todo mês)</> : <><Receipt size={16} />Variável</>}</Button>)}</div></Field>}
         <Field label="Descrição" className="col-span-2"><input className="field" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} /></Field>
         <div className="col-span-2 flex items-end gap-2"><Field label="Fornecedor" className="min-w-0 flex-1"><select className="field" value={form.fornecedorId} onChange={(e) => setForm({ ...form, fornecedorId: e.target.value })}><option value="">—</option>{db.pessoas.filter((p) => p.tipo === "fornecedor" || p.id === form.fornecedorId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field><Button variant="outline" size="icon" aria-label="Cadastrar novo fornecedor" title="Cadastrar novo fornecedor" onClick={() => setNovoFornecedor(true)}><Plus size={16} /></Button></div>
         <Field label={form.centro === "fixa" ? "Valor mensal (R$)" : "Valor total (R$)"}><input className="field" type="number" min={0} step="0.01" value={form.total} onChange={(e) => setForm({ ...form, total: +e.target.value })} /></Field>

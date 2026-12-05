@@ -86,7 +86,7 @@ describe("saúde financeira", () => {
     ] });
     expect(s.fixos).toBe(20000);
     expect(s.variaveis).toBe(1000);
-    expect(s.despesasTotais).toBe(41020);
+    expect(s.despesasTotais).toBe(21000);
   });
   it("mostra diferença negativa quando o faturamento supera o ponto de equilíbrio", () => {
     const s = saudeFinanceira({ mes: "2026-12", faturamento: 5000, impostos: 0, custoDireto: 0, itens: [
@@ -127,6 +127,13 @@ describe("custos do mês calculados a partir do que já está lançado", () => {
   });
   it("variáveis saem do faturamento do mês", () => {
     const db = base();
-    expect(resultadoMensal(custosDoMes(db, "2026-11")).variaveis).toBe(round2(totalOrc(db, db.orcamentos[0]!) * 0.02));
+    expect(resultadoMensal(custosDoMes(db, "2026-11")).variaveis).toBe(round2(450 + totalOrc(db, db.orcamentos[0]!) * 0.02));
+  });
+  it("conta marcada como variável no Financeiro sai das fixas e entra nas variáveis", () => {
+    const db = base();
+    db.contas = db.contas.map((c) => c.id === "f1" ? { ...c, tipo: "variavel" as const } : c);
+    const r = resultadoMensal(custosDoMes(db, "2026-11"));
+    expect(r.fixos).toBe(0);
+    expect(r.variaveis).toBe(round2(2000 + 450 + totalOrc(db, db.orcamentos[0]!) * 0.02));
   });
 });

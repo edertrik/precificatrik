@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Thermometer } from "lucide-react";
 import { Field, PageHeader } from "@/components/kit";
 import { brl, useDB } from "@/lib/store";
-import { alertasMensais, custosDoMes, saudeFinanceira, termometroMargem } from "@/lib/custos-mensais";
+import { alertasMensais, custosDoMes, pedidosCustoAcimaDoPreco, saudeFinanceira, termometroMargem } from "@/lib/custos-mensais";
 
 export function SaudeFinanceira() {
   const db = useDB();
@@ -11,6 +11,7 @@ export function SaudeFinanceira() {
   const custo = custosDoMes(db, mes);
   const s = saudeFinanceira(custo);
   const termometro = termometroMargem(s.margem);
+  const suspeitos = pedidosCustoAcimaDoPreco(db, mes);
   const [ano, m] = mes.split("-");
   const nomeMes = new Date(Number(ano), Number(m) - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   const pct = s.pontoEquilibrio !== null && s.pontoEquilibrio > 0 ? Math.min(100, (s.faturamento / s.pontoEquilibrio) * 100) : s.faturamento > 0 ? 100 : 0;
@@ -30,7 +31,9 @@ export function SaudeFinanceira() {
       {card("Faturamento", brl(s.faturamento))}
       {card("Despesas fixas", brl(s.fixos))}
       {card("Despesas variáveis", brl(s.variaveis))}
-      {card("Despesas totais", brl(s.despesasTotais), "", "Fixas + variáveis + custo dos itens + impostos")}
+      {card("Despesas totais", brl(s.despesasTotais), "", `Fixas + variáveis · pagas ${brl(s.contasPagas)} · em aberto ${brl(s.contasAbertas)}`)}
+      {card("Custo dos itens dos pedidos", brl(s.custoDireto), s.custoDireto > s.faturamento ? "text-destructive" : "", "Materiais, processos e acabamentos dos pedidos aprovados")}
+      {card("Impostos sobre as vendas", brl(s.impostos))}
       {card("Margem real", s.margem === null ? "—" : `${s.margem.toLocaleString("pt-BR")}%`, s.lucro < 0 ? "text-destructive" : "text-success")}
       {card("Falta para o ponto de equilíbrio", s.falta === null ? "—" : brl(s.falta), s.falta !== null && s.falta > 0 ? "text-destructive" : "text-success", s.falta !== null && s.falta < 0 ? "Valor negativo: equilíbrio já superado" : undefined)}
     </section>
@@ -57,6 +60,8 @@ export function SaudeFinanceira() {
       <p className="mt-2 text-xs text-muted-foreground">{pct.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}% do ponto de equilíbrio alcançado</p>
       <p className="mt-1 text-xs text-muted-foreground">Calculado com os orçamentos aprovados do mês e as despesas registradas no Financeiro.</p>
     </section>
+    {suspeitos.length > 0 && <div role="alert" className="mb-4 rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive"><p className="flex items-start gap-2 font-medium"><AlertTriangle size={16} className="mt-0.5 shrink-0" />Pedidos com custo dos itens maior que o preço de venda — confira os cadastros desses pedidos:</p>
+      <ul className="mt-2 list-disc pl-8">{suspeitos.map((p) => <li key={p.id}>Pedido {p.numero}: custo {brl(p.custo)} · venda {brl(p.total)}</li>)}</ul></div>}
     {s.faturamento <= 0 && <p className="text-sm text-muted-foreground">Nenhum pedido aprovado neste mês: o faturamento vem dos orçamentos aprovados.</p>}
     {alertasMensais(custo).map((a) => <p key={a.tipo} role="alert" className="mb-2 flex items-start gap-2 rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{a.mensagem}</p>)}
   </div>;

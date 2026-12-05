@@ -1,4 +1,4 @@
-import { gerarParcelasEmDatas, round2, totalOrc, type ContaPagar, type DB, type FormaPagamento, type Orcamento, type Parcela } from "./store";
+import { gerarParcelasEmDatas, round2, totalOrc, type CentroDespesa, type ContaPagar, type DB, type FormaPagamento, type Orcamento, type Parcela } from "./store";
 
 export type Fatura = { conta: ContaPagar; parcela: Parcela; indice: number | null };
 export const mesValido = (mes: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(mes);
@@ -45,6 +45,8 @@ export function vencimentoMensal(mes: string, dia: number): string {
   const ultimo = new Date(Date.UTC(ano ?? 0, numeroMes ?? 0, 0)).getUTCDate();
   return `${mes}-${String(Math.min(dia, ultimo)).padStart(2, "0")}`;
 }
+/** Fixa ou variável conforme a classificação marcada no Financeiro (padrão: o tipo de cadastro). */
+export const tipoConta = (c: ContaPagar): CentroDespesa => c.tipo ?? c.centro ?? "variavel";
 /** Projeta só o mês solicitado. Faturas existentes têm prioridade sobre a recorrência. */
 export function faturasDoMes(contas: ContaPagar[], mes: string): Fatura[] {
   if (!mesValido(mes)) return [];
