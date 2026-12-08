@@ -15,7 +15,7 @@ function base(): DB {
 const linha: LinhaOrc = { id: "l", quant: 1, produtoId: "p", materialId: "m", processoId: "", acabamentoIds: [], altura: 1, largura: 1 };
 
 describe("confirmação da precificação", () => {
-  it("aplica Simples de 8,5% e remove comissão própria uma única vez", () => {
+  it("aplica Simples de 8,5% e comissão de 2% para próprios e terceiros uma única vez", () => {
     const d = base();
     d.impostos = [{ id: "s", nome: "Simples Nacional", percentual: 6 }, { id: "i", nome: "ISS", percentual: 20 }];
     d.empresa.comissao = 3;
@@ -23,10 +23,23 @@ describe("confirmação da precificação", () => {
     const migrado = confirmarPrecificacao(d);
     expect(migrado.impostos.find((i) => i.id === "s")?.percentual).toBe(8.5);
     expect(migrado.impostos.find((i) => i.id === "i")?.percentual).toBe(20);
-    expect(migrado.empresa.comissao).toBe(0);
+    expect(migrado.empresa.comissao).toBe(2);
+    expect(migrado.empresa.terceiroComissao).toBe(2);
     expect(migrado.empresa.despesasVariaveis).toEqual([{ nome: "Embalagem", percentual: 0.05 }]);
-    migrado.impostos[0]!.percentual = 9;
+    const imposto = migrado.impostos[0];
+    if (!imposto) throw new Error("Imposto ausente");
+    imposto.percentual = 9;
     expect(confirmarPrecificacao(migrado).impostos[0]?.percentual).toBe(9);
+  });
+  it("atualiza dados antigos sem sobrescrever impostos ou pedidos aprovados", () => {
+    const d = { ...base(), precificacaoVersao: 1 };
+    d.impostos = [{ id: "s", nome: "Simples Nacional", percentual: 9 }];
+    const migrado = confirmarPrecificacao(d);
+    expect(migrado.impostos[0]?.percentual).toBe(9);
+    expect(migrado.empresa.comissao).toBe(2);
+    expect(migrado.empresa.terceiroComissao).toBe(2);
+    expect(migrado.orcamentos).toBe(d.orcamentos);
+    expect(confirmarPrecificacao(migrado)).toBe(migrado);
   });
 
   it("mostra custo fixo de R$ 30 em um item vendido a R$ 150", () => {

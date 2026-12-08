@@ -1,4 +1,7 @@
 # Melhorias das configurações
+## Terceirizado entregue pronto
+- [x] Excluir acabamento e mão de obra internos do custo terceirizado; preservar aprovados e conferir preço e margem na tela.
+- [x] Aplicar comissão de 2% aos produtos próprios e terceirizados, sem duplicar nos custos variáveis, e verificar cálculos e persistência.
 ## Layout de etapas e filtros dos pedidos
 - [x] Uniformizar ícones sem visto sobreposto em Orçamentos e Pedidos, preservando tamanho e cores.
 - [x] Substituir a seleção de pagamentos por botões A receber, Pagos e Todos e verificar nas telas.

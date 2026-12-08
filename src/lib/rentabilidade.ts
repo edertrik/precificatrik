@@ -31,7 +31,8 @@ export function analiseLinha(db: DB, l: Orcamento["linhas"][number], forma?: Par
   const custo = round2((l.congelado?.custo ?? custoLinha(db, l)) * (l.quant || 0));
   const terceiro = ehTerceiro(db, l);
   const t = regraTerceiro(db);
-  const ded = terceiro ? t.nota + t.comissao : percentualImposto(db) + percentualCustoFixo(db) + percentualVariaveis(db);
+  const ded = terceiro ? t.nota + t.comissao : percentualImposto(db) + percentualCustoFixo(db) + percentualVariaveis(db)
+    + Math.max(0, db.empresa.comissao ?? 0) / 100 + taxaCredito(db, forma) / 100;
   const lucro = round2(venda - custo - venda * ded);
   const margem = venda > 0 ? round2(lucro / venda * 100) : null;
   const m = terceiro ? t.margem * 100 : Math.max(0, db.empresa.margem);

@@ -18,8 +18,8 @@ describe("margem e lucro do orçamento", () => {
   it("lucro desconta taxa do cartão e comissão", () => {
     const d = db({ margemSobreVenda: true, taxasPagamento: { "Cartão de crédito": 5 }, comissao: 5 }, 10);
     const r = rentabilidadeOrc(d, { ...orc(), linhas: [linha], pagamento: { forma: "Cartão de crédito", entrada: 0 } });
-    expect(r.total).toBe(222.22);
-    expect(r.taxaPagamento).toBe(11.11); expect(r.comissao).toBe(11.11); expect(r.lucro).toBe(77.78);
+    expect(r.total).toBe(250);
+    expect(r.taxaPagamento).toBe(12.5); expect(r.comissao).toBe(12.5); expect(r.lucro).toBe(100);
   });
   it("Pix sem taxa mantém lucro de 40% do preço", () => {
     const r = rentabilidadeOrc(db({ margemSobreVenda: true, taxasPagamento: { "Cartão de crédito": 5 } }), orc({ forma: "Pix", entrada: 0 }));

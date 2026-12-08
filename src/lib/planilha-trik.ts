@@ -60,6 +60,6 @@ export function importarVariaveisTrik(d: DB, mes: string): DB {
   const fora = new Set(DESPESAS_VARIAVEIS_TRIK.map(([n]) => norm(n)));
   const itens = [...atual.itens.filter((i) => !(i.centro === "variavel" && fora.has(norm(i.descricao)))),
     ...despesasVariaveis.map((v) => ({ id: uid(), descricao: v.nome, centro: "variavel" as const, percentual: v.percentual, valor: Math.round(atual.faturamento * v.percentual) / 100 }))];
-    // Produtos próprios não têm comissão; a regra especial de terceirizados permanece separada.
-  return { ...d, empresa: { ...d.empresa, despesasVariaveis, comissao: 0 }, custosMensais: [...lista.filter((c) => c.mes !== mes), { ...atual, itens }] };
+  // A comissão fica em campo próprio, sem duplicar na lista de despesas variáveis.
+  return { ...d, empresa: { ...d.empresa, despesasVariaveis, comissao: d.empresa.comissao ?? 2 }, custosMensais: [...lista.filter((c) => c.mes !== mes), { ...atual, itens }] };
 }

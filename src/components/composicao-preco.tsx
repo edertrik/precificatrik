@@ -27,17 +27,17 @@ export function ComposicaoPreco({ linha, forma }: { linha: LinhaOrc; forma?: For
         {c.inviavel && <p role="alert" className="mb-3 flex gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-2 text-xs text-destructive"><AlertTriangle size={15} className="mt-0.5 shrink-0" />A soma de custo fixo, impostos, despesas e margem não cabe na venda. O valor abaixo é só uma referência e não garante a margem; ajuste as Configurações.</p>}
         <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
           {!c.terceiro && <><dt>Material (com perda)</dt><dd className="text-right">{brl(c.material)}</dd></>}
-          {c.terceiro ? <><dt>Material (preço do terceiro)</dt><dd className="text-right">{brl(c.material)}</dd></> : <></>}
+          {c.terceiro ? <><dt>Serviço contratado do terceiro</dt><dd className="text-right">{brl(c.material)}</dd></> : <></>}
           {!c.terceiro && <><dt>Processo</dt><dd className="text-right">{brl(c.processo)}</dd></>}
-          <dt>Acabamentos</dt><dd className="text-right">{brl(c.acabamento)}</dd>
+          {!c.terceiro && <><dt>Acabamentos</dt><dd className="text-right">{brl(c.acabamento)}</dd></>}
           <dt className="font-semibold">Custo direto</dt><dd className="text-right font-semibold">{brl(c.custo)}</dd>
           {c.terceiro ? <>
             <dt>Nota fiscal (terceirizado)</dt><dd className="text-right">{pct(c.pNota)}</dd>
-            <dt>Comissão</dt><dd className="text-right">{pct(c.pComissao)}</dd>
           </> : <>
             <dt>Custo fixo (salários incluídos)</dt><dd className="text-right">{pct(c.pFixo)} · {brl(c.custoFixoValor)}</dd>
             <dt>Simples Nacional</dt><dd className="text-right">{pct(c.pImposto)}</dd>
           </>}
+          {c.pComissao > 0 && <><dt>Comissão</dt><dd className="text-right">{pct(c.pComissao)}</dd></>}
           {c.pVariaveis > 0 && <><dt>Despesas variáveis</dt><dd className="text-right">{pct(c.pVariaveis)}</dd></>}
           {c.pCartao > 0 && <><dt>Taxa do cartão de crédito</dt><dd className="text-right">{pct(c.pCartao)}</dd></>}
           <dt>Margem {c.margemSobreVenda ? "sobre a venda" : "sobre o custo"}</dt><dd className="text-right">{c.margem}%</dd>

@@ -108,7 +108,7 @@ function Config() {
             <Field label="Margem de lucro (%)"><input className="field" type="number" value={e.margem} onChange={(x) => setE("margem", +x.target.value)} /></Field>
             <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={e.margemSobreVenda ?? false} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, margemSobreVenda: x.target.checked } }))} />Margem como lucro sobre o preço de venda</label>
             <p className="col-span-2 -mt-2 text-xs text-muted-foreground">{e.margemSobreVenda ? `Ex.: custo R$ 100 com ${e.margem}% → lucro de ${e.margem}% do preço final.` : "Hoje a margem é um acréscimo sobre o custo. Ative para que ela seja o lucro real sobre a venda."}</p>
-            <p className="col-span-2 rounded-md bg-secondary p-3 text-xs text-muted-foreground">Produtos próprios: <strong className="text-foreground">sem comissão</strong>. A comissão de 3% continua somente na regra de terceirizados abaixo.</p>
+            <Field label="Comissão dos produtos próprios (%)" className="col-span-2"><input aria-label="Comissão produtos próprios" className="field" type="number" min={0} step="0.1" value={e.comissao ?? 2} onChange={(x) => setE("comissao", Math.max(0, +x.target.value))} /></Field>
             <h3 className="col-span-2 mt-2 text-sm font-semibold">Taxas e impostos (%)</h3>
             {(["Cartão de crédito", "Pix"] as const).map((f) => <Field key={f} label={`Taxa ${f} (%)`}><input aria-label={`Taxa ${f}`} className="field" type="number" min={0} step="0.01" value={e.taxasPagamento?.[f] ?? 0} onChange={(x) => update((d) => ({ ...d, empresa: { ...d.empresa, taxasPagamento: { ...d.empresa.taxasPagamento, [f]: Math.max(0, +x.target.value) } } }))} /></Field>)}
             <Field label="Simples Nacional (%)" className="col-span-2"><input aria-label="Simples Nacional (%)" className="field" type="number" min={0} step="0.01" value={simples?.percentual ?? 0} onChange={(x) => {
@@ -124,7 +124,7 @@ function Config() {
             <h3 className="col-span-2 mt-2 text-sm font-semibold">Itens terceirizados (processo Terceiro)</h3>
             <Field label="Margem sobre o custo do terceiro (%)"><input aria-label="Margem terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroMargem ?? 30} onChange={(x) => setE("terceiroMargem", Math.max(0, +x.target.value))} /></Field>
             <Field label="Nota fiscal (%)"><input aria-label="Nota fiscal terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroNota ?? 10} onChange={(x) => setE("terceiroNota", Math.max(0, +x.target.value))} /></Field>
-            <Field label="Comissão (%)"><input aria-label="Comissão terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroComissao ?? 3} onChange={(x) => setE("terceiroComissao", Math.max(0, +x.target.value))} /></Field>
+            <Field label="Comissão (%)"><input aria-label="Comissão terceirizado" className="field" type="number" min={0} step="0.1" value={e.terceiroComissao ?? 2} onChange={(x) => setE("terceiroComissao", Math.max(0, +x.target.value))} /></Field>
             <h3 className="col-span-2 mt-2 text-sm font-semibold">Proteções do preço</h3>
             <Field label="Valor mínimo por item (R$)"><input aria-label="Valor mínimo por item" className="field" type="number" min={0} step="0.01" value={e.precoMinimoItem ?? 0} onChange={(x) => setE("precoMinimoItem", Math.max(0, +x.target.value))} /></Field>
             <div />

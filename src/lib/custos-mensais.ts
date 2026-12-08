@@ -1,5 +1,6 @@
 import { faturasDoMes, receitasDoMes, tipoConta } from "./financeiro";
 import { despesaDeImposto } from "./diagnostico-markup";
+import { rentabilidadeOrc } from "./rentabilidade";
 import { custoLinha, precoUnit, round2, totalOrc, type CentroDespesa, type CustoMensal, type DB, type ItemCustoMensal, type Orcamento, percentualImposto } from "./store";
 
 export function novoCustoMensal(db: DB, mes: string): CustoMensal {
@@ -19,7 +20,9 @@ export function custosDoMes(db: DB, mes: string): CustoMensal {
   const variaveis: ItemCustoMensal[] = (db.empresa.despesasVariaveis ?? [])
     .filter((d) => Math.max(0, d.percentual) > 0)
     .map((d) => ({ id: `var-${d.nome}`, descricao: `${d.nome} (${d.percentual.toLocaleString("pt-BR")}%)`, centro: "variavel" as CentroDespesa, valor: round2(faturamento * Math.max(0, d.percentual) / 100) }));
-  return { mes, faturamento, impostos: round2(faturamento * pctImp), itens: [...contas, ...variaveis], custoDireto };
+  const comissao = round2(aprovados.reduce((s, o) => s + rentabilidadeOrc(db, o).comissao, 0));
+  const comissoes: ItemCustoMensal[] = comissao > 0 ? [{ id: "comissao-vendas", descricao: "Comissão sobre vendas", centro: "variavel", valor: comissao }] : [];
+  return { mes, faturamento, impostos: round2(faturamento * pctImp), itens: [...contas, ...variaveis, ...comissoes], custoDireto };
 }
 
 export function resultadoMensal(custo: CustoMensal) {

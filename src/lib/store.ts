@@ -172,7 +172,7 @@ export type Empresa = {
   taxasPagamento?: Partial<Record<FormaPagamento, number>>;
   /** Comissão de venda (%) sobre o total. */
   comissao?: number;
-  /** Itens com processo "Terceiro": margem sobre o custo, nota fiscal e comissão (%); padrão 30, 10 e 3. */
+  /** Itens com processo "Terceiro": margem sobre o custo, nota fiscal e comissão (%); padrão 30, 10 e 2. */
   terceiroMargem?: number;
   terceiroNota?: number;
   terceiroComissao?: number;
@@ -224,7 +224,7 @@ export type DB = {
   vinculosVersao?: number;
   /** Numeração única dos orçamentos antigos a partir de 2601. */
   numeracaoOrcamentosVersao?: number;
-  /** Confirmação única do Simples em 8,5% e produtos próprios sem comissão. */
+  /** Versões da confirmação de alíquota e da comissão sobre vendas. */
   precificacaoVersao?: number;
 };
 
@@ -425,19 +425,20 @@ export function percentualCustoFixoBruto(db: DB): number {
 
 export function percentualCustoFixo(db: DB): number {
   const percentual = percentualCustoFixoBruto(db);
-  const impostos = percentualImposto(db) + percentualVariaveis(db);
+  const impostos = percentualImposto(db) + percentualVariaveis(db) + Math.max(0, db.empresa.comissao ?? 0) / 100;
   return percentual + impostos < 1 ? percentual : 0;
 }
 
-/** Migração única: confirma a alíquota informada e retira comissão dos produtos próprios. */
+/** Migração versionada: preserva a alíquota já confirmada e aplica comissão de 2% uma vez. */
 export function confirmarPrecificacao(db: DB): DB {
-  if (db.precificacaoVersao === 1) return db;
+  if ((db.precificacaoVersao ?? 0) >= 2) return db;
   const temSimples = db.impostos.some((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional");
   const impostos = temSimples
     ? db.impostos.map((i) => i.nome.trim().toLocaleLowerCase("pt-BR") === "simples nacional" ? { ...i, percentual: 8.5 } : i)
     : [...db.impostos, { id: uid(), nome: "Simples Nacional", percentual: 8.5 }];
   const despesasVariaveis = (db.empresa.despesasVariaveis ?? []).filter((d) => !/comiss/i.test(d.nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()));
-  return { ...db, precificacaoVersao: 1, impostos, empresa: { ...db.empresa, comissao: 0, despesasVariaveis } };
+  return { ...db, precificacaoVersao: 2, impostos: db.precificacaoVersao === 1 ? db.impostos : impostos,
+    empresa: { ...db.empresa, comissao: 2, terceiroComissao: 2, despesasVariaveis } };
 }
 
 export const materiaisLinha = (l: LinhaOrc) => [l.materialId, ...(l.materiaisExtras ?? [])].filter((x, i, a) => x && a.indexOf(x) === i);
@@ -450,7 +451,7 @@ export function ehTerceiro(db: DB, l: LinhaOrc): boolean {
 export const regraTerceiro = (db: DB) => ({
   margem: Math.max(0, db.empresa.terceiroMargem ?? 30) / 100,
   nota: Math.max(0, db.empresa.terceiroNota ?? 10) / 100,
-  comissao: Math.max(0, db.empresa.terceiroComissao ?? 3) / 100,
+  comissao: Math.max(0, db.empresa.terceiroComissao ?? 2) / 100,
 });
 
 export function custoLinha(db: DB, l: LinhaOrc): number {
@@ -464,8 +465,9 @@ export function custoLinha(db: DB, l: LinhaOrc): number {
     const mat = db.materiais.find((m) => m.id === id);
     if (mat) precoMat += (mat.unidade === "m2" ? mat.preco * area : mat.preco) * (terceiro ? 1 : 1 + Math.max(0, mat.perda ?? 0) / 100);
   }
-  // Terceirizado: o custo é só o que o terceiro cobra (preço do material), sem processo próprio.
-  const precoProc = terceiro ? 0 : precoProcesso(proc, area, l);
+  // O terceiro entrega pronto: nenhum processo ou acabamento interno entra no custo.
+  if (terceiro) return precoMat;
+  const precoProc = precoProcesso(proc, area, l);
   let acab = 0;
   for (const id of l.acabamentoIds) {
     const a = db.acabamentos.find((x) => x.id === id);
@@ -486,6 +488,7 @@ function precoProcesso(proc: Processo | undefined, area: number, l: LinhaOrc): n
 
 /** Custo de mão de obra por etapa de uma linha: minutos × valor da hora, por m² ou peça conforme o processo. */
 export function maoDeObraEtapas(db: DB, l: LinhaOrc): Record<Etapa, number> {
+  if (ehTerceiro(db, l)) return { corte: 0, impressao: 0, acabamento: 0 };
   const proc = db.processos.find((p) => p.id === l.processoId);
   const fator = proc?.unidade === "m2" ? (l.altura || 0) * (l.largura || 0) : 1;
   const hora = Math.max(0, db.empresa.valorHora ?? 15);
@@ -555,7 +558,8 @@ export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""
   const proc = db.processos.find((p) => p.id === l.processoId);
   const processo = precoProcesso(proc, area, l);
   const pImposto = percentualImposto(db), pFixo = percentualCustoFixoBruto(db), pVariaveis = percentualVariaveis(db), pCartao = taxaCredito(db, forma) / 100;
-  const deducoes = pImposto + pFixo + pVariaveis + pCartao;
+  const pComissao = Math.max(0, db.empresa.comissao ?? 0) / 100;
+  const deducoes = pImposto + pFixo + pVariaveis + pCartao + pComissao;
   const inviavel = db.empresa.margemSobreVenda ? deducoes + Math.max(0, db.empresa.margem) / 100 >= 1 : deducoes >= 1;
   const precoCalc = precoCalculado(db, custo, deducoes);
   const pDesconto = descontoVolume(db, l);
@@ -566,7 +570,7 @@ export function composicaoPreco(db: DB, l: LinhaOrc, forma?: FormaPagamento | ""
   const original = minimoAplicado ? minimoUnit : comDesconto;
   const precoFinal = arredondarPreco(db, original);
   return { terceiro: false, material: round2(material), processo: round2(processo), acabamento: round2(custo - material - processo), custo: round2(custo),
-    pImposto, pFixo, pVariaveis, pCartao, pNota: 0, pComissao: 0, margem: db.empresa.margem, margemSobreVenda: !!db.empresa.margemSobreVenda,
+    pImposto, pFixo, pVariaveis, pCartao, pNota: 0, pComissao, margem: db.empresa.margem, margemSobreVenda: !!db.empresa.margemSobreVenda,
     inviavel, custoFixoValor: round2(precoCalc * pFixo), precoCalculado: precoCalc, precoOriginal: original, pDesconto, minimoAplicado,
     arredondamentoAplicado: precoFinal !== original, precoUnit: precoFinal };
 }

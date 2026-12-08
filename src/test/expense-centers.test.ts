@@ -36,11 +36,12 @@ describe("centros de despesas", () => {
   it("rateia custo fixo pelo faturamento previsto no preço", () => {
     update((d) => ({ ...d, contas: [fixa], materiais: [{ id: "mat", nome: "Material", unidade: "m2", quantidade: 1, preco: 100, produtos: [] }], impostos: [], empresa: { ...d.empresa, margem: 20, custoFixoAutomatico: true, faturamentoPrevistoMensal: 10000 } }));
     expect(percentualCustoFixo(saved())).toBe(0.2);
-    expect(precoUnit(saved(), linha)).toBe(150);
+    expect(saved().empresa.comissao).toBe(2);
+    expect(precoUnit(saved(), linha)).toBe(153.85); // 120 / (1 - 20% fixo - 2% comissão)
   });
   it("inclui impostos junto com o rateio sem duplicar custo", () => {
     update((d) => ({ ...d, contas: [fixa], materiais: [{ id: "mat", nome: "Material", unidade: "m2", quantidade: 1, preco: 100, produtos: [] }], impostos: [{ id: "i", nome: "Simples Nacional", percentual: 10 }], empresa: { ...d.empresa, margem: 20, custoFixoAutomatico: true, faturamentoPrevistoMensal: 10000 } }));
-    expect(precoUnit(saved(), linha)).toBe(171.43);
+    expect(precoUnit(saved(), linha)).toBe(176.47); // 120 / (1 - 20% fixo - 10% imposto - 2% comissão)
   });
   it("não aplica rateio quando a previsão não cobre custo e impostos", () => {
     update((d) => ({ ...d, contas: [fixa], impostos: [{ id: "i", nome: "Simples Nacional", percentual: 10 }], empresa: { ...d.empresa, custoFixoAutomatico: true, faturamentoPrevistoMensal: 2000 } }));
