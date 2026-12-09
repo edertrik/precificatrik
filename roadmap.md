@@ -1,4 +1,8 @@
 # Melhorias das configurações
+## Conferência da precificação personalizada
+- [x] Verificar laminação pela área informada, sem tabela de tamanhos nem alteração automática de preços cadastrados.
+- [x] Corrigir referência da bolinha conforme a fórmula escolhida e sinalizar faturamento previsto ausente.
+- [x] Testar cálculos e conferir avisos na tela.
 ## Terceirizado entregue pronto
 - [x] Excluir acabamento e mão de obra internos do custo terceirizado; preservar aprovados e conferir preço e margem na tela.
 - [x] Aplicar comissão de 2% aos produtos próprios e terceirizados, sem duplicar nos custos variáveis, e verificar cálculos e persistência.

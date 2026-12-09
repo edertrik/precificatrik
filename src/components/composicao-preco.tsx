@@ -15,6 +15,7 @@ export function ComposicaoPreco({ linha, forma }: { linha: LinhaOrc; forma?: For
   const atual = precoUnit(db, linha, forma);
   const mercadoUnit = mercado * area;
   const dif = mercadoUnit > 0 ? atual / mercadoUnit - 1 : null;
+  const laminacoes = c.terceiro ? [] : db.acabamentos.filter((a) => linha.acabamentoIds.includes(a.id) && /lamina/i.test(a.nome));
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -47,6 +48,9 @@ export function ComposicaoPreco({ linha, forma }: { linha: LinhaOrc; forma?: For
           {c.arredondamentoAplicado && <><dt>Antes do arredondamento</dt><dd className="text-right">{brl(c.precoOriginal)}</dd></>}
           <dt className="font-semibold">Preço sugerido{c.arredondamentoAplicado ? " arredondado" : ""}</dt><dd className="text-right font-semibold">{brl(c.precoUnit)}</dd>
         </dl>
+        {laminacoes.map((a) => <p key={a.id} className="mt-2 text-xs text-muted-foreground">
+          {a.nome}: {a.porPedido ? `${brl(a.preco)} por pedido` : a.modo === "m2" ? `${area.toLocaleString("pt-BR", { maximumFractionDigits: 6 })} m² × ${brl(a.preco)}/m² = ${brl(area * a.preco)} por peça` : a.modo === "un" ? `${brl(a.preco)} por peça. Confira a cobrança em Itens: para acompanhar o tamanho da placa, a laminação deve estar cadastrada por m².` : "cobrança percentual sobre o material."}
+        </p>)}
         {dif !== null ? (
           <p className="mt-2 rounded-md bg-secondary p-2 text-xs">
             Mercado: {brl(mercado)}{m2 ? "/m²" : "/un."} → {brl(mercadoUnit)}. Seu preço está <b>{pct(Math.abs(dif))} {dif >= 0 ? "acima" : "abaixo"}</b> do mercado.

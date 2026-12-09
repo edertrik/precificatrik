@@ -36,7 +36,8 @@ export function analiseLinha(db: DB, l: Orcamento["linhas"][number], forma?: Par
   const lucro = round2(venda - custo - venda * ded);
   const margem = venda > 0 ? round2(lucro / venda * 100) : null;
   const m = terceiro ? t.margem * 100 : Math.max(0, db.empresa.margem);
-  const referencia = round2(terceiro || !db.empresa.margemSobreVenda ? m / (100 + m) * 100 : m);
+  // No acréscimo sobre custo, as deduções reduzem também a margem líquida esperada.
+  const referencia = round2(terceiro || !db.empresa.margemSobreVenda ? m / (100 + m) * (1 - ded) * 100 : m);
   const alerta: AlertaLinha = venda <= 0 ? "ok" : lucro < 0 ? "prejuizo" : (margem ?? 0) < referencia - 1 ? "baixa" : "ok";
   return { venda, custo, deducoes: round2(venda * ded), lucro, margem, referencia, alerta };
 }
