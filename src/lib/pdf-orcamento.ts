@@ -160,7 +160,7 @@ function cartao(ctx: Ctx, esquerda: { label: string; valor: string }[], direita:
   ctx.y = topo - h - 12;
 }
 
-async function logoDoDoc(doc: PDFDocument, src?: string) {
+async function imagemDoDoc(doc: PDFDocument, src?: string) {
   if (!src) return null;
   try {
     if (src.startsWith("data:")) {
@@ -247,7 +247,7 @@ export async function gerarPdfOrcamento(db: DB, orc: Orcamento, opts: { interno?
 
   // ---- Cabeçalho com logo e dados da empresa ----
   const topo = ctx.y;
-  const logo = await logoDoDoc(doc, e.logo);
+  const logo = await imagemDoDoc(doc, e.logo);
   let xTexto = M;
   if (logo) {
     const escala = Math.min(110 / logo.width, 78 / logo.height, 1);
@@ -354,6 +354,33 @@ export async function gerarPdfOrcamento(db: DB, orc: Orcamento, opts: { interno?
   ctx.page.drawLine({ start: { x: M, y: ctx.y }, end: { x: M + CW, y: ctx.y }, thickness: 0.6, color: LINE });
   ctx.y -= 10;
   linha(ctx, "Nome e assinatura do responsável · Data: ____/____/________", { size: 8, italic: true, color: MUTED });
+
+  // ---- Layouts anexados aos itens (somente no documento do cliente) ----
+  const layouts = orc.linhas.map((l, i) => ({ l, item: i + 1 })).filter(({ l }) => !!l.layout);
+  if (layouts.length) {
+    novoCabecalho(ctx);
+    linha(ctx, "Layouts dos itens", { size: 14, bold: true });
+    linha(ctx, "Imagens de referência para visualização e aprovação.", { size: 9, color: MUTED });
+    ctx.y -= 10;
+    for (const { l, item } of layouts) {
+      const imagem = await imagemDoDoc(doc, l.layout);
+      const produto = nome(db.produtos, l.produtoId);
+      if (!imagem) {
+        precisa(ctx, 24);
+        linha(ctx, `Item ${item} · ${produto}: imagem não disponível`, { size: 9, color: MUTED });
+        ctx.y -= 10;
+        continue;
+      }
+      const escala = Math.min(CW / imagem.width, 320 / imagem.height);
+      const largura = imagem.width * escala;
+      const altura = imagem.height * escala;
+      precisa(ctx, altura + 46);
+      linha(ctx, `Item ${item} · ${produto}`, { size: 10, bold: true, gap: 14 });
+      ctx.y -= 4;
+      ctx.page.drawImage(imagem, { x: M + (CW - largura) / 2, y: ctx.y - altura, width: largura, height: altura });
+      ctx.y -= altura + 22;
+    }
+  }
 
   return pdfBlob(await doc.save());
 }
