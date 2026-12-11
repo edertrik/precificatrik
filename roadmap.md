@@ -1,3 +1,8 @@
+# Google Search Console
+- [ ] Confirmar a conta conectada e selecionar a propriedade verificada do domínio publicado.
+- [ ] Concluir a verificação e garantir um sitemap válido no domínio principal.
+- [ ] Enviar o sitemap e confirmar o resultado no Search Console.
+
 # Melhorias das configurações
 ## Conferência da precificação personalizada
 - [x] Verificar laminação pela área informada, sem tabela de tamanhos nem alteração automática de preços cadastrados.

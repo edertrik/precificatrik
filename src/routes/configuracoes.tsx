@@ -11,6 +11,7 @@ import { buscarCNPJ, percentualCustoFixo, resetDemo, uid, update, useDB, type Em
 import { preencherEmpresaCNPJ } from "@/lib/company";
 
 export const Route = createFileRoute("/configuracoes")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Configurações — Gestão Gráfica" },

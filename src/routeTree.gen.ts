@@ -20,6 +20,7 @@ import { Route as FinanceiroRouteImport } from './routes/financeiro'
 import { Route as ItensRouteImport } from './routes/itens'
 import { Route as PedidosRouteImport } from './routes/pedidos'
 import { Route as SaudeFinanceiraRouteImport } from './routes/saude-financeira'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AprovarTokenRouteImport } from './routes/aprovar.$token'
 import { Route as OrcamentosIndexRouteImport } from './routes/orcamentos.index'
 import { Route as OrcamentosIdRouteImport } from './routes/orcamentos.$id'
@@ -79,6 +80,11 @@ const SaudeFinanceiraRoute = SaudeFinanceiraRouteImport.update({
   path: '/saude-financeira',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AprovarTokenRoute = AprovarTokenRouteImport.update({
   id: '/aprovar/$token',
   path: '/aprovar/$token',
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
   '/saude-financeira': typeof SaudeFinanceiraRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aprovar/$token': typeof AprovarTokenRoute
   '/orcamentos/$id': typeof OrcamentosIdRoute
   '/orcamentos/': typeof OrcamentosIndexRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
   '/saude-financeira': typeof SaudeFinanceiraRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aprovar/$token': typeof AprovarTokenRoute
   '/orcamentos/$id': typeof OrcamentosIdRoute
   '/orcamentos': typeof OrcamentosIndexRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/itens': typeof ItensRoute
   '/pedidos': typeof PedidosRoute
   '/saude-financeira': typeof SaudeFinanceiraRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/aprovar/$token': typeof AprovarTokenRoute
   '/orcamentos/$id': typeof OrcamentosIdRoute
   '/orcamentos/': typeof OrcamentosIndexRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/itens'
     | '/pedidos'
     | '/saude-financeira'
+    | '/sitemap.xml'
     | '/aprovar/$token'
     | '/orcamentos/$id'
     | '/orcamentos/'
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/itens'
     | '/pedidos'
     | '/saude-financeira'
+    | '/sitemap.xml'
     | '/aprovar/$token'
     | '/orcamentos/$id'
     | '/orcamentos'
@@ -190,6 +201,7 @@ export interface FileRouteTypes {
     | '/itens'
     | '/pedidos'
     | '/saude-financeira'
+    | '/sitemap.xml'
     | '/aprovar/$token'
     | '/orcamentos/$id'
     | '/orcamentos/'
@@ -207,6 +219,7 @@ export interface RootRouteChildren {
   ItensRoute: typeof ItensRoute
   PedidosRoute: typeof PedidosRoute
   SaudeFinanceiraRoute: typeof SaudeFinanceiraRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AprovarTokenRoute: typeof AprovarTokenRoute
   OrcamentosIdRoute: typeof OrcamentosIdRoute
   OrcamentosIndexRoute: typeof OrcamentosIndexRoute
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SaudeFinanceiraRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/aprovar/$token': {
       id: '/aprovar/$token'
       path: '/aprovar/$token'
@@ -327,6 +347,7 @@ const rootRouteChildren: RootRouteChildren = {
   ItensRoute: ItensRoute,
   PedidosRoute: PedidosRoute,
   SaudeFinanceiraRoute: SaudeFinanceiraRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   AprovarTokenRoute: AprovarTokenRoute,
   OrcamentosIdRoute: OrcamentosIdRoute,
   OrcamentosIndexRoute: OrcamentosIndexRoute,

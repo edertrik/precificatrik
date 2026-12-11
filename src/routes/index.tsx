@@ -13,6 +13,7 @@ import { alertasPainel, deslocarReferencia, evolucaoPainel, PERIODO_PADRAO, resu
 import { brl, dataBR, saldoOrc, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Painel gerencial — Gestão Gráfica" },

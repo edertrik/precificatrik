@@ -17,6 +17,7 @@ import { ComposicaoPreco } from "@/components/composicao-preco";
 import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, compactarLayouts, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Orçamento — Gestão Gráfica" },

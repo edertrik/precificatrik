@@ -11,6 +11,7 @@ import { receberPedido } from "@/lib/financeiro";
 import { camposBuscaPessoa, brl, dataBR, FORMAS_PAGAMENTO, recebimentosOrc, saldoOrc, valorRecebidoOrc, round2, totalOrc, update, useDB, type FormaPagamento, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/pedidos")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Pedidos aprovados — Gestão Gráfica" },

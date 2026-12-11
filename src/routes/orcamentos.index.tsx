@@ -7,6 +7,7 @@ import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
 import { camposBuscaPessoa, brl, dataBR, totalOrc, update, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Orçamentos — Gestão Gráfica" },

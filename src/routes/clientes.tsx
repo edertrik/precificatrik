@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { preencherCEP } from "@/lib/cep";
 
 export const Route = createFileRoute("/clientes")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Clientes e fornecedores — Gestão Gráfica" },

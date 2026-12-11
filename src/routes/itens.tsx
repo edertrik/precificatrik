@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ativo, brl, UNIDADES_MEDIDA, uid, type CadastroExtra, update, useDB, type Acabamento, type DB, type Material, type Processo, type Produto } from "@/lib/store";
 
 export const Route = createFileRoute("/itens")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Itens — Gestão Gráfica" },

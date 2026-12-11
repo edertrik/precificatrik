@@ -9,6 +9,7 @@ import { brl } from "@/lib/store";
 import { decidirOrcamento, verOrcamento } from "@/lib/orcamento-online.functions";
 
 export const Route = createFileRoute("/aprovar/$token")({
+  staticData: { sitemap: false },
   head: () => ({
     meta: [
       { title: "Revisar orçamento" },

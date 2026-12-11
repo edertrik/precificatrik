@@ -6,6 +6,7 @@ import { Field, PageHeader } from "@/components/kit";
 import { contatoSchema, enviarContato } from "@/lib/contato.functions";
 
 export const Route = createFileRoute("/contato")({
+  staticData: { sitemap: true },
   head: () => ({
     meta: [
       { title: "Fale comigo — Gestão Gráfica" },
