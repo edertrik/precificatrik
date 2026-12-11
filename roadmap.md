@@ -151,3 +151,8 @@
 - [x] Registrar os totais informados de janeiro a novembro de 2026 sem criar datas ou pagamentos fictícios.
 - [x] Somar os totais às entradas em dinheiro sem duplicar recebimentos datados e calcular dezembro pelo sistema.
 - [x] Testar valores, persistência e apresentação no fluxo de caixa.
+
+# Segurança das dependências
+- [x] Atualizar brace-expansion, js-yaml, seroval, zod, ws e source-map-js pelas versões compatíveis e conferir o lockfile.
+- [x] Executar os 291 testes e conferir a exportação de Excel na tela.
+- [ ] Resolver glob, uuid e unzipper do exceljs: aguardam uma versão do exceljs com faixas compatíveis com as correções; a versão publicada 4.4.0 mantém faixas antigas.
