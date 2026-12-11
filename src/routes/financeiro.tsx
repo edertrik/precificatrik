@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit";
 import { NovoClienteModal } from "@/components/cliente-form";
+import { FluxoCaixa } from "@/components/fluxo-caixa";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
 import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, mesValido, pagarFatura, recebimentosNoPeriodo, resumoDespesasDoMes, tipoConta, type Fatura } from "@/lib/financeiro";
@@ -25,7 +26,7 @@ function Financeiro() {
   const hoje = new Date().toISOString().slice(0, 10);
   const [mes, setMes] = useState(hoje.slice(0, 7));
   const [q, setQ] = useState("");
-  const [vista, setVista] = useState<"todos" | "apagar" | "pagas" | "calendario">("todos");
+  const [vista, setVista] = useState<"todos" | "apagar" | "pagas" | "calendario" | "caixa">("todos");
   const [nova, setNova] = useState(false);
   const [novoFornecedor, setNovoFornecedor] = useState(false);
   const [editarId, setEditarId] = useState<string | null>(null);
@@ -90,6 +91,7 @@ function Financeiro() {
         { k: "apagar", label: "Contas a pagar", icon: <ArrowUpRight size={16} className="text-destructive" /> },
         { k: "pagas", label: "Contas pagas", icon: <CheckCircle2 size={16} className="text-success" /> },
         { k: "calendario", label: "Calendário", icon: <CalendarDays size={16} /> },
+        { k: "caixa", label: "Fluxo de caixa", icon: <Receipt size={16} /> },
       ] as const).map((b) => <Button key={b.k} type="button" variant={vista === b.k ? "default" : "outline"} aria-pressed={vista === b.k} onClick={() => setVista(b.k)} className={vista === b.k ? "[&_svg]:text-current" : ""}>{b.icon}{b.label}</Button>)}
     </div>
     {(vista === "todos" || vista === "apagar" || vista === "pagas") && <section className="mb-10">
@@ -130,6 +132,7 @@ function Financeiro() {
         </section>}
     </section>}
     {vista === "calendario" && <Calendario mes={mes} hoje={hoje} faturas={faturas.filter((f) => !f.parcela.paga)} pagamentos={pagamentos} pago={quitado} receitas={receitasMes} recebimentos={recebimentosMes} total={(o) => saldoOrc(db, o)} nome={nome} />}
+    {vista === "caixa" && <FluxoCaixa db={db} mes={mes} setMes={setMes} busca={q} />}
     <Modal open={nova && !novoFornecedor} onClose={() => setNova(false)} title={editarId ? `Editar despesa ${form.centro === "fixa" ? "fixa" : "variável"}` : "Nova despesa"}>
       <div className="grid grid-cols-2 gap-3">
         {editarId && <Field label="Classificação (coluna e Painel)" className="col-span-2"><div className="grid grid-cols-2 gap-2">{(["variavel", "fixa"] as const).map((c) => <Button key={c} type="button" variant={form.tipo === c ? "default" : "outline"} onClick={() => setForm({ ...form, tipo: c })}>{c === "fixa" ? <><Repeat size={16} />Fixa</> : <><Receipt size={16} />Variável</>}</Button>)}</div></Field>}

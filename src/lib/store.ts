@@ -201,6 +201,9 @@ export type EtapaCrm = (typeof ETAPAS_CRM)[number];
 export type Lead = { id: string; nome: string; telefone: string; descricao: string; etapa: EtapaCrm; criadoEm: string };
 
 export type DB = {
+  /** Extratos e dinheiro do fluxo de caixa; não alimentam custos nem preços. */
+  lancamentosCaixa?: import("./fluxo-caixa").LancamentoCaixa[];
+  ajustesCaixa?: Record<string, { categoria?: string; forma?: string }>;
   leads?: Lead[];
   pessoas: Pessoa[];
   produtos: Produto[];

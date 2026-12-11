@@ -131,3 +131,10 @@
 - [x] Registrar recebimentos parciais com data e forma, preservando entradas antigas sem inventar datas.
 - [x] Usar o mesmo histórico no Painel e Calendário; manter preços, telas e saúde financeira existentes.
 - [x] Mostrar histórico e saldo no pedido, sem duplicar tabela no Financeiro; testar meses diferentes e persistência.
+
+# Fluxo de caixa no Financeiro
+- [ ] Acrescentar resumo anual/mensal e formas de pagamento, sem alterar precificação nem repetir contas a receber.
+- [ ] Lançar dinheiro e importar CSV do banco/InfinitePay com prévia, ant duplicação e conciliação com registros existentes.
+- [ ] Conferir os dois extratos enviados e transferências; não publicar dados bancários no código.
+- [ ] Testar cálculos, importação e persistência na tela.
+- [ ] Identificar os Pix da InfinitePay ao titular que são transferências internas (aguarda confirmação).
