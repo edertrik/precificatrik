@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Financeiro shares payment-date totals (legacy: due/order date); due dates track unpaid bills to avoid cross-month omissions.
+- Financeiro cash flow uses fluxo-caixa.ts: dated payments, optional local ledger, document-aware CSV deduplication and explicit reconciliation; exclude internal transfers, never feed pricing.
 - Contact forms use contatos.ts normalized document/save guards to reuse records across types without duplication.
 - Bill edits use editarConta in financeiro.ts; paid installments stay immutable and only unpaid balances/recurrences change, to preserve payment history.
 - All CNPJ forms use the same server-side public lookup with bounded requests and a fallback provider; preserve fields absent from registry data because browser restrictions and service outages must not erase saved contact details.

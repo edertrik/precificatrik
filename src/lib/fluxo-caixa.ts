@@ -1,12 +1,13 @@
 import { dataValida, pagamentosDoMes, recebimentosNoPeriodo, tipoConta } from "./financeiro";
 import { round2, uid, type DB } from "./store";
 
-export const CATEGORIAS_CAIXA = ["Pix de clientes", "Cobrança (boleto)", "TED", "Cartão InfinitePay", "Dinheiro em caixa", "Vendas", "Fornecedores (gráfica/insumos)", "Folha / Funcionários", "Aluguel", "Terceirizados", "Fatura do cartão", "Empréstimo (parcela)", "Empréstimo recebido", "Contas fixas", "Impostos e taxas", "Publicidade", "Tarifas bancárias", "Outras despesas", "Transferência interna"] as const;
-export const FORMAS_CAIXA = ["Pix", "Depósito / TED", "Boleto", "Débito", "Crédito", "Cartão InfinitePay", "Dinheiro", "Não informada"] as const;
-export type LancamentoCaixa = { id: string; data: string; descricao: string; valor: number; origem: "banco" | "infinitepay" | "dinheiro"; categoria: string; forma: string; vinculo?: string; pendente?: boolean };
+export const CATEGORIAS_CAIXA = ["Pix de clientes", "Cobrança (boleto)", "TED", "Cartão InfinitePay", "Dinheiro em caixa", "Vendas", "Fornecedores (gráfica/insumos)", "Folha / Funcionários", "Aluguel", "Terceirizados", "Fatura do cartão", "Empréstimo (parcela)", "Empréstimo recebido", "Contas fixas", "Impostos e taxas", "Publicidade", "Tarifas bancárias", "Retiradas do titular", "Outras despesas", "Transferência interna"] as const;
+export const FORMAS_CAIXA = ["Pix", "Depósito / TED", "Boleto", "Débito", "Crédito", "Cartão InfinitePay", "Dinheiro", "Cheque", "Permuta", "Não informada"] as const;
+export type LancamentoCaixa = { id: string; data: string; descricao: string; valor: number; origem: "banco" | "infinitepay" | "dinheiro"; categoria: string; forma: string; documento?: string; vinculo?: string; pendente?: boolean; confirmado?: boolean };
 export type MovimentoCaixa = Omit<LancamentoCaixa, "origem"> & { origem: LancamentoCaixa["origem"] | "pedido" | "conta" };
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
-export const chaveCaixa = (l: LancamentoCaixa) => `${l.origem}|${l.data}|${norm(l.descricao)}|${Math.round(l.valor * 100)}`;
+// O documento bancário/horário diferencia cobranças legítimas com data e valor iguais.
+export const chaveCaixa = (l: LancamentoCaixa) => JSON.stringify([l.origem, l.data, norm(l.descricao), Math.round(l.valor * 100), l.documento?.trim() ?? ""]);
 
 /** CSV com aspas escapadas, vírgulas em descrições e quebras de linha dentro de campos. */
 function linhasCSV(texto: string, separador: string): string[][] {
@@ -33,9 +34,11 @@ function classificar(descricao: string, valor: number, origem: LancamentoCaixa["
   const n = norm(descricao);
   const forma = origem === "infinitepay" && n.includes("DEPOSITO DE VENDAS") ? "Cartão InfinitePay" : n.includes("PIX") ? "Pix" : n.includes("TED") || n.includes("DEPOSITO") ? "Depósito / TED" : n.includes("DEBITO") && n.includes("CARTAO") || n.includes("STONE (DEB)") ? "Débito" : n.includes("CREDITO") && n.includes("CARTAO") ? "Crédito" : n.includes("BOLETO") || n.includes("COBR") || n.includes("PG.P/INTERNET") ? "Boleto" : "Não informada";
   let categoria: string = valor > 0 ? forma === "Cartão InfinitePay" ? forma : forma === "Pix" ? "Pix de clientes" : forma === "Boleto" ? "Cobrança (boleto)" : forma === "Depósito / TED" ? "TED" : "Vendas" : "Outras despesas";
-  if (valor > 0 && n.includes("EDERSON LUIZ DE ANDRADE LOPES") && origem === "banco") categoria = "Transferência interna";
+  if (n.includes("PIX") && (n.includes("TRIK IMPRESSAO DIGITAL LTDA") || n.includes("TRIK IMPRESSOS"))) categoria = "Transferência interna";
+  else if (valor > 0 && n.includes("EDERSON LUIZ DE ANDRADE LOPES") && origem === "banco") categoria = "Transferência interna";
   else if (valor < 0) {
-    if (n.includes("FRANCIELE SILVA DE LIMA") || n.includes("RAISSA REIS DA SILVA")) categoria = "Folha / Funcionários";
+    if (origem === "infinitepay" && n.includes("EDERSON LUIZ DE ANDRADE LOPES")) categoria = "Retiradas do titular";
+    else if (n.includes("FRANCIELE SILVA DE LIMA") || n.includes("RAISSA REIS DA SILVA")) categoria = "Folha / Funcionários";
     else if (n.includes("GILBERTO FOPPA")) categoria = "Aluguel";
     else if (n.includes("ALYSSON NEVES CARVALHO")) categoria = "Terceirizados";
     else if (n.includes("FATURA CARTAO")) categoria = "Fatura do cartão";
@@ -55,7 +58,7 @@ export function lerExtratoCSV(texto: string, origem: "banco" | "infinitepay"): L
     const descricao = origem === "banco" ? campos[1]?.trim() ?? "" : campos.slice(2, 5).map((s) => s.trim()).filter(Boolean).join(" · ");
     const valor = origem === "banco" ? valorBR(campos[3] ?? "") * (campos[4]?.trim() === "D" ? -1 : 1) : valorBR(campos[5] ?? "");
     if (!dataValida(data) || !descricao || !Number.isFinite(valor) || valor === 0 || campos.length !== (origem === "banco" ? 5 : 6) || origem === "banco" && !["C", "D"].includes(campos[4]?.trim() ?? "")) throw new Error(`Linha ${i + inicio + 1} inválida. Nenhuma linha foi importada; confira data, descrição e valor.`);
-    return { id: "", data, descricao, valor, origem, ...classificar(descricao, valor, origem) };
+    return { id: "", data, descricao, valor, origem, documento: campos[origem === "banco" ? 2 : 1]?.trim() ?? "", ...classificar(descricao, valor, origem) };
   });
   if (!resultado.length) throw new Error("O arquivo não contém movimentações.");
   return resultado;
@@ -63,7 +66,7 @@ export function lerExtratoCSV(texto: string, origem: "banco" | "infinitepay"): L
 
 /** Preserva a data legada das contas; pedidos usam a fonte única de recebimentos. */
 export function movimentosSistema(db: DB, ano: string): MovimentoCaixa[] {
-  const entradas = recebimentosNoPeriodo(db, `${ano}-01-01`, `${ano}-12-31`).map((r) => ({ id: `pedido:${r.pedido.id}:${r.id}`, data: r.data, descricao: `Pedido #${r.pedido.numero} · ${db.pessoas.find((p) => p.id === r.pedido.clienteId)?.nome ?? ""}`, valor: r.valor, origem: "pedido" as const, categoria: "Vendas", forma: r.forma === "Cartão de crédito" ? "Crédito" : r.forma === "Cartão de débito" ? "Débito" : r.forma || "Não informada" }));
+  const entradas = recebimentosNoPeriodo(db, `${ano}-01-01`, `${ano}-12-31`).map((r) => ({ id: `pedido:${r.pedido.id}:${r.id}`, data: r.data, descricao: `Pedido #${r.pedido.numero} · ${db.pessoas.find((p) => p.id === r.pedido.clienteId)?.nome ?? ""}`, valor: r.valor, origem: "pedido" as const, categoria: "Vendas", forma: r.forma === "Cartão de crédito" ? "Crédito" : r.forma === "Cartão de débito" ? "Débito" : r.forma === "Depósito" ? "Depósito / TED" : r.forma.startsWith("Boleto") ? "Boleto" : r.forma || "Não informada" }));
   const saidas = Array.from({ length: 12 }, (_, i) => pagamentosDoMes(db.contas, `${ano}-${String(i + 1).padStart(2, "0")}`)).flat().map((f) => ({ id: `conta:${f.conta.id}:${f.indice}`, data: f.parcela.dataPagamento || f.parcela.vencimento, descricao: f.conta.descricao, valor: -f.parcela.valor, origem: "conta" as const, categoria: tipoConta(f.conta) === "fixa" ? "Contas fixas" : "Outras despesas", forma: "Não informada" }));
   return [...entradas, ...saidas].map((l) => ({ ...l, ...(db.ajustesCaixa?.[l.id] ?? {}) }));
 }
@@ -94,14 +97,14 @@ export function conciliarCaixa(db: DB, id: string, vinculo: string): DB {
   const l = db.lancamentosCaixa?.find((r) => r.id === id);
   if (!l) throw new Error("Movimentação não encontrada");
   if (vinculo && (!candidatosCaixa(l, movimentosSistema(db, l.data.slice(0, 4))).some((s) => s.id === vinculo) || db.lancamentosCaixa?.some((s) => s.id !== id && s.vinculo === vinculo))) throw new Error("Vínculo inválido ou já utilizado por outro lançamento.");
-  return { ...db, lancamentosCaixa: db.lancamentosCaixa?.map((s) => s.id === id ? { ...s, vinculo, pendente: false } : s) ?? [] };
+  return { ...db, lancamentosCaixa: db.lancamentosCaixa?.map((s) => s.id === id ? { ...s, vinculo, pendente: false, confirmado: true } : s) ?? [] };
 }
 export function movimentosCaixa(db: DB, ano: string): MovimentoCaixa[] {
   const importados = (db.lancamentosCaixa ?? []).filter((l) => l.data.startsWith(`${ano}-`));
   const sistema = movimentosSistema(db, ano);
   // Um vínculo só substitui o original enquanto data e valor continuarem iguais.
   const validos = new Set(importados.filter((l) => l.vinculo && candidatosCaixa(l, sistema).some((s) => s.id === l.vinculo)).map((l) => l.vinculo));
-  return [...sistema.filter((s) => !validos.has(s.id)), ...importados.map((l) => ({ ...l, pendente: l.pendente || !!l.vinculo && !validos.has(l.vinculo) }))].sort((a, b) => b.data.localeCompare(a.data));
+  return [...sistema.filter((s) => !validos.has(s.id)), ...importados.map((l) => ({ ...l, pendente: l.pendente || !!l.vinculo && !validos.has(l.vinculo) || l.origem !== "dinheiro" && !l.confirmado && !l.vinculo && candidatosCaixa(l, sistema).length > 0 }))].sort((a, b) => b.data.localeCompare(a.data));
 }
 export function resumoCaixa(lista: MovimentoCaixa[]) {
   const somar = (linhas: MovimentoCaixa[]) => linhas.reduce((s, l) => s + Math.round(Math.abs(l.valor) * 100), 0) / 100;

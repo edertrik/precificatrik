@@ -133,8 +133,8 @@
 - [x] Mostrar histórico e saldo no pedido, sem duplicar tabela no Financeiro; testar meses diferentes e persistência.
 
 # Fluxo de caixa no Financeiro
-- [ ] Acrescentar resumo anual/mensal e formas de pagamento, sem alterar precificação nem repetir contas a receber.
-- [ ] Lançar dinheiro e importar CSV do banco/InfinitePay com prévia, ant duplicação e conciliação com registros existentes.
-- [ ] Conferir os dois extratos enviados e transferências; não publicar dados bancários no código.
-- [ ] Testar cálculos, importação e persistência na tela.
-- [ ] Identificar os Pix da InfinitePay ao titular que são transferências internas (aguarda confirmação).
+- [x] Acrescentar resumo anual/mensal e formas de pagamento, sem alterar precificação nem repetir contas a receber.
+- [x] Lançar dinheiro e importar CSV do banco/InfinitePay com prévia, antiduplicação e conciliação com registros existentes.
+- [x] Conferir os dois extratos enviados e transferências; não publicar dados bancários no código.
+- [x] Testar cálculos, importação e persistência na tela.
+- [x] Classificar todos os Pix da InfinitePay ao titular como retiradas, conforme confirmação do usuário.

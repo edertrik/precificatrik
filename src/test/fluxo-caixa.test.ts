@@ -26,11 +26,26 @@ describe("fluxo de caixa sem alterar precificação", () => {
     expect(prepararImportacao(db, linhas)).toMatchObject({ novos: [], duplicados: 2 });
     expect(importarCaixa(db, linhas).lancamentosCaixa).toHaveLength(2);
   });
+  it("preserva cobranças com documentos diferentes mesmo com data, descrição e valor iguais", () => {
+    const csv = "1;1;000;;\n09/06/2026;DEBITO PIX COBRANCA;001;26,13;D\n09/06/2026;DEBITO PIX COBRANCA;002;26,13;D";
+    const db = importarCaixa(base(), lerExtratoCSV(csv, "banco"));
+    expect(db.lancamentosCaixa).toHaveLength(2);
+    expect(resumoCaixa(movimentosCaixa(db, "2026")).pago).toBe(52.26);
+    expect(importarCaixa(db, lerExtratoCSV(csv, "banco")).lancamentosCaixa).toHaveLength(2);
+  });
   it("transferência interna fica no histórico e fora dos totais; saída ao titular não é presumida", () => {
     const b = lerExtratoCSV(banco.replace("CLIENTE", "EDERSON LUIZ DE ANDRADE LOPES"), "banco");
     const i = lerExtratoCSV(infinito.replace("FORNECEDOR, LTDA", "Pix Ederson Luiz de Andrade Lopes"), "infinitepay");
     const db = importarCaixa(importarCaixa(base(), b), i);
+    expect(db.lancamentosCaixa?.find((l) => l.valor < 0 && l.origem === "infinitepay")?.categoria).toBe("Retiradas do titular");
     expect(resumoCaixa(movimentosCaixa(db, "2026"))).toMatchObject({ recebido: 1234.56, pago: 254.56, liquido: 980, transferencias: 1 });
+  });
+  it("Pix entre contas Trik fica fora de entradas e saídas, sem excluir o histórico", () => {
+    const b = lerExtratoCSV(banco.replace("CLIENTE", "TRIK IMPRESSOS"), "banco");
+    const i = lerExtratoCSV(infinito.replace("FORNECEDOR, LTDA", "Pix TRIK IMPRESSAO DIGITAL LTDA"), "infinitepay");
+    const db = importarCaixa(importarCaixa(base(), b), i);
+    expect(resumoCaixa(movimentosCaixa(db, "2026"))).toMatchObject({ recebido: 1234.56, pago: 20, transferencias: 2 });
+    expect(db.lancamentosCaixa).toHaveLength(4);
   });
   it("dinheiro por data soma centavos exatos e não altera empresa, contas ou orçamentos", () => {
     const antes = base();
@@ -63,5 +78,10 @@ describe("fluxo de caixa sem alterar precificação", () => {
     expect(resumoCaixa(movimentosCaixa(conciliado, "2026"))).toMatchObject({ pago: 20 });
     const outro = { ...l, id: "outro", vinculo: "" }; conciliado.lancamentosCaixa?.push(outro);
     expect(() => conciliarCaixa(conciliado, "outro", s.id)).toThrow();
+  });
+  it("recebimento registrado depois do extrato sinaliza possível duplicidade sem contar duas vezes", () => {
+    const db = importarCaixa(base(), lerExtratoCSV(banco, "banco"));
+    db.orcamentos = [{ id: "o", numero: 2601, clienteId: "c1", data: "2026-01-01", status: "aprovado", pago: false, linhas: [], criacao: 200, recebimentos: [{ id: "r", data: "2026-01-02", valor: 100, forma: "Pix" }] }];
+    expect(resumoCaixa(movimentosCaixa(db, "2026"))).toMatchObject({ recebido: 100, pendentes: 1 });
   });
 });
