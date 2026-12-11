@@ -153,7 +153,7 @@ function Painel() {
         <CartaoIndicador label="Faturamento realizado" valor={brl(resumo.faturamento)} sub={`${resumo.aprovados} ${resumo.aprovados === 1 ? "pedido aprovado" : "pedidos aprovados"} no período`} icon={TrendingUp} to="/pedidos" />
         <CartaoIndicador label="Orçamentos em aberto" valor={brl(resumo.orcamentosAbertos.valor)} sub={`${resumo.orcamentosAbertos.quantidade} aguardando decisão ou envio`} icon={FileText} to="/orcamentos" />
         <CartaoIndicador label="Pedidos em andamento" valor={String(resumo.pedidosAndamento.quantidade)} sub={`${brl(resumo.pedidosAndamento.valor)} em pedidos não entregues`} icon={ClipboardList} to="/pedidos" />
-        <CartaoIndicador label="Valores recebidos" valor={brl(resumo.recebido)} sub={`${resumo.quantidadeRecebimentos} recebimentos concluídos no período`} icon={CircleDollarSign} to="/financeiro" tom="success" />
+        <CartaoIndicador label="Valores recebidos" valor={brl(resumo.recebido)} sub={`${resumo.quantidadeRecebimentos} recebimentos no período, incluindo parciais`} icon={CircleDollarSign} to="/financeiro" tom="success" />
         <CartaoIndicador label="Valores a receber" valor={brl(resumo.aReceber)} sub={`${resumo.quantidadeReceber} pedidos com saldo em aberto`} icon={WalletCards} to="/pedidos" tom="warning" />
         <CartaoIndicador label="Valores a pagar" valor={brl(resumo.aPagar)} sub={`${resumo.quantidadePagar} vencimentos em aberto no período`} icon={Receipt} to="/financeiro" tom="danger" />
       </section>

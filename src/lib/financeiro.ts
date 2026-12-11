@@ -1,4 +1,4 @@
-import { gerarParcelasEmDatas, round2, totalOrc, type CentroDespesa, type ContaPagar, type DB, type FormaPagamento, type Orcamento, type Parcela } from "./store";
+import { gerarParcelasEmDatas, recebimentosOrc, round2, totalOrc, uid, type CentroDespesa, type ContaPagar, type DB, type FormaPagamento, type Orcamento, type Parcela } from "./store";
 
 export type Fatura = { conta: ContaPagar; parcela: Parcela; indice: number | null };
 export const mesValido = (mes: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(mes);
@@ -95,6 +95,11 @@ export function receitasDoMes(orcamentos: Orcamento[], mes: string): Orcamento[]
   return orcamentos.filter((o) => o.status === "aprovado" && (o.pago ? o.dataPagamento || o.data : o.data).slice(0, 7) === mes);
 }
 export type Recebimento = { forma?: FormaPagamento | ""; entrada: number; recebido: number; restanteDesconto: boolean };
+/** Fonte única do caixa: só recebimentos cuja data é conhecida, inclusive os parciais. */
+export function recebimentosNoPeriodo(db: DB, inicio: string, fim: string) {
+  return db.orcamentos.filter((o) => o.status === "aprovado").flatMap((pedido) =>
+    recebimentosOrc(db, pedido).flatMap((r) => r.data && r.data >= inicio && r.data <= fim ? [{ ...r, data: r.data, pedido }] : []));
+}
 /**
  * Confirma o pagamento de um pedido. Sem `rec`, quita o saldo todo.
  * Com `rec`: entrada já paga + valor recebido agora; se sobrar saldo, ele vira desconto
@@ -103,14 +108,23 @@ export type Recebimento = { forma?: FormaPagamento | ""; entrada: number; recebi
 export function receberPedido(db: DB, id: string, data: string, rec?: Recebimento): DB {
   if (!dataValida(data)) throw new Error("Informe uma data de recebimento válida");
   return { ...db, orcamentos: db.orcamentos.map((o) => {
-    if (o.id !== id || o.status !== "aprovado") return o;
-    if (!rec) return { ...o, pago: true, dataPagamento: data };
-    const entrada = Math.max(0, rec.entrada || 0), recebido = Math.max(0, rec.recebido || 0);
-    const pagamento = { ...(o.pagamento ?? { forma: "" as const, entrada: 0 }), forma: rec.forma ?? o.pagamento?.forma ?? "", entrada: round2(entrada + recebido) };
-    const base = { ...o, pagamento, descontoRecebimento: 0 };
+    if (o.id !== id || o.status !== "aprovado" || o.pago) return o;
+    const historico = recebimentosOrc(db, o);
+    const jaRecebido = round2(historico.reduce((s, r) => s + r.valor, 0));
+    const entrada = rec?.entrada ?? jaRecebido;
+    const recebido = round2(rec?.recebido ?? Math.max(0, totalOrc(db, o) - jaRecebido));
+    if (![entrada, recebido].every((v) => Number.isFinite(v) && v >= 0)) throw new Error("Informe valores de recebimento válidos");
+    if (o.recebimentos && round2(entrada) !== jaRecebido) throw new Error("Os recebimentos anteriores não podem ser alterados aqui");
+    if (recebido === 0 && !rec?.restanteDesconto) throw new Error("Informe um valor recebido maior que zero");
+    const forma = rec?.forma ?? o.pagamento?.forma ?? "";
+    const anteriores = o.recebimentos ? historico : entrada > 0 ? [{ id: `antigo-${o.id}`, data: null, valor: round2(entrada), forma: o.pagamento?.forma ?? "" }] : [];
+    const recebimentos = [...anteriores, ...(recebido > 0 ? [{ id: uid(), data, valor: recebido, forma }] : [])];
+    const pagamento = { ...(o.pagamento ?? { forma: "" as const, entrada: 0 }), forma, entrada: round2(entrada + recebido) };
+    const base = { ...o, pagamento, recebimentos, descontoRecebimento: 0 };
     const restante = round2(totalOrc(db, base) - pagamento.entrada);
+    if (restante < 0) throw new Error("O valor recebido não pode ultrapassar o saldo do pedido");
     if (restante <= 0) return { ...base, pago: true, dataPagamento: data };
-    if (rec.restanteDesconto) return { ...base, descontoRecebimento: restante, pago: true, dataPagamento: data };
+    if (rec?.restanteDesconto) return { ...base, descontoRecebimento: restante, pago: true, dataPagamento: data };
     return { ...base, pago: false };
   }) };
 }

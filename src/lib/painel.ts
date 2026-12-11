@@ -1,4 +1,4 @@
-import { dataValida, faturasDoMes, type Fatura } from "./financeiro";
+import { dataValida, faturasDoMes, recebimentosNoPeriodo, type Fatura } from "./financeiro";
 import { round2, saldoOrc, totalOrc, type ContaPagar, type DB, type Orcamento } from "./store";
 
 export type PeriodoPainel = "dia" | "semana" | "mes" | "trimestre" | "ano";
@@ -102,7 +102,7 @@ export function resumoPainel(db: DB, periodo: PeriodoPainel, referencia: string)
   const intervalo = intervaloPainel(periodo, referencia);
   const criadosLista = db.orcamentos.filter((o) => noIntervalo(o.data, intervalo));
   const aprovadosLista = criadosLista.filter((o) => o.status === "aprovado");
-  const recebimentosLista = db.orcamentos.filter((o) => o.status === "aprovado" && o.pago && noIntervalo(o.dataPagamento || o.data, intervalo));
+  const recebimentosLista = recebimentosNoPeriodo(db, intervalo.inicio, intervalo.fim);
   const emAbertoLista = criadosLista.filter((o) => o.status === "rascunho" || o.status === "enviado");
   const andamentoLista = aprovadosLista.filter((o) => !o.entregueEm);
   const aReceberLista = aprovadosLista.filter((o) => !o.pago);
@@ -110,7 +110,7 @@ export function resumoPainel(db: DB, periodo: PeriodoPainel, referencia: string)
   const abertas = faturas.filter((f) => !f.parcela.paga);
   const pagamentos = pagamentosNoPeriodo(db.contas, intervalo);
   const faturamento = soma(aprovadosLista.map((o) => totalOrc(db, o)));
-  const recebido = soma(recebimentosLista.map((o) => totalOrc(db, o)));
+  const recebido = soma(recebimentosLista.map((r) => r.valor));
   const pago = soma(pagamentos.map((f) => f.parcela.valor));
   const fixa = soma(faturas.filter((f) => (f.conta.tipo ?? f.conta.centro) === "fixa").map((f) => f.parcela.valor));
   const variavel = soma(faturas.filter((f) => (f.conta.tipo ?? f.conta.centro) !== "fixa").map((f) => f.parcela.valor));
@@ -180,12 +180,12 @@ export function evolucaoPainel(db: DB, periodo: PeriodoPainel, referencia: strin
   const intervalo = intervaloPainel(periodo, referencia);
   return intervalosEvolucao(periodo, intervalo).map((ponto) => {
     const faturamento = db.orcamentos.filter((o) => o.status === "aprovado" && noIntervalo(o.data, ponto));
-    const recebimentos = db.orcamentos.filter((o) => o.status === "aprovado" && o.pago && noIntervalo(o.dataPagamento || o.data, ponto));
+    const recebimentos = recebimentosNoPeriodo(db, ponto.inicio, ponto.fim);
     const pagamentos = pagamentosNoPeriodo(db.contas, ponto);
     return {
       ...ponto,
       faturamento: soma(faturamento.map((o) => totalOrc(db, o))),
-      recebido: soma(recebimentos.map((o) => totalOrc(db, o))),
+      recebido: soma(recebimentos.map((r) => r.valor)),
       pago: soma(pagamentos.map((f) => f.parcela.valor)),
     };
   });

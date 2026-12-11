@@ -126,3 +126,8 @@
 - [x] Comparar o rateio atual com simulações por pedido e pontos de produção, sem alterar preços.
 - [x] Manter produtos próprios sem comissão; preservar somente a comissão especial dos terceirizados.
 - [x] Oferecer arredondamento comercial opcional, preservando e exibindo o valor original.
+
+# Aproveitamento seguro da planilha
+- [x] Registrar recebimentos parciais com data e forma, preservando entradas antigas sem inventar datas.
+- [x] Usar o mesmo histórico no Painel e Calendário; manter preços, telas e saúde financeira existentes.
+- [x] Mostrar histórico e saldo no pedido, sem duplicar tabela no Financeiro; testar meses diferentes e persistência.

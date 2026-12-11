@@ -7,8 +7,8 @@ import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit
 import { NovoClienteModal } from "@/components/cliente-form";
 import { importarVariaveisTrik, DESPESAS_VARIAVEIS_TRIK } from "@/lib/planilha-trik";
 import { aplicarModeloDespesasFixas } from "@/lib/modelo-despesas-fixas";
-import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, mesValido, pagarFatura, receitasDoMes, resumoDespesasDoMes, tipoConta, type Fatura } from "@/lib/financeiro";
-import { camposBuscaPessoa, brl, dataBR, gerarParcelasEmDatas, totalOrc, uid, update, useDB, type CentroDespesa, type ContaPagar } from "@/lib/store";
+import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, mesValido, pagarFatura, recebimentosNoPeriodo, resumoDespesasDoMes, tipoConta, type Fatura } from "@/lib/financeiro";
+import { camposBuscaPessoa, brl, dataBR, gerarParcelasEmDatas, saldoOrc, uid, update, useDB, type CentroDespesa, type ContaPagar, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
   head: () => ({ meta: [
@@ -39,7 +39,9 @@ function Financeiro() {
   const contas = db.contas.filter((c) => match(q, c.descricao, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === c.fornecedorId))));
   const { faturas, pagamentos, total, pago: quitado, aberto } = resumoDespesasDoMes(contas, mes);
   const fixasSemVencimento = contas.filter((c) => c.centro === "fixa" && !c.recorrencia && !c.parcelas.length);
-  const receitasMes = receitasDoMes(db.orcamentos, mes).filter((o) => match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId))));
+  const correspondePedido = (o: Orcamento) => match(q, o.numero, ...camposBuscaPessoa(db.pessoas.find((p) => p.id === o.clienteId)));
+  const receitasMes = db.orcamentos.filter((o) => o.status === "aprovado" && !o.pago && o.data.slice(0, 7) === mes && correspondePedido(o));
+  const recebimentosMes = recebimentosNoPeriodo(db, `${mes}-01`, `${mes}-31`).filter((r) => correspondePedido(r.pedido));
   const abrirNova = (centro: CentroDespesa) => { setEditarId(null); setForm(novoForm(centro)); setNova(true); };
   const editar = (c: ContaPagar) => {
     setEditarId(c.id);
@@ -127,7 +129,7 @@ function Financeiro() {
           {fixasSemVencimento.map((c) => <div key={c.id} className="flex items-center justify-between gap-3 border-b py-2"><div className="flex min-w-0 items-center gap-2"><Repeat size={16} className="text-primary" /><span className="break-words">{c.descricao}</span><span className="text-sm text-muted-foreground">{brl(c.valorMensal ?? 0)}/mês</span></div><div className="flex shrink-0 items-center gap-1"><Button size="sm" variant="outline" onClick={() => editar(c)}>Definir vencimento</Button><Button size="sm" variant="ghost" aria-label={`Excluir ${c.descricao}`} title="Excluir esta conta que não existe mais" onClick={() => { if (confirm(`Excluir a despesa fixa “${c.descricao}”?`)) update((d) => excluirConta(d, c.id)); }}><Trash2 size={14} />Excluir</Button></div></div>)}
         </section>}
     </section>}
-    {vista === "calendario" && <Calendario mes={mes} hoje={hoje} faturas={faturas.filter((f) => !f.parcela.paga)} pagamentos={pagamentos} pago={quitado} receitas={receitasMes} total={(o) => totalOrc(db, o)} nome={nome} />}
+    {vista === "calendario" && <Calendario mes={mes} hoje={hoje} faturas={faturas.filter((f) => !f.parcela.paga)} pagamentos={pagamentos} pago={quitado} receitas={receitasMes} recebimentos={recebimentosMes} total={(o) => saldoOrc(db, o)} nome={nome} />}
     <Modal open={nova && !novoFornecedor} onClose={() => setNova(false)} title={editarId ? `Editar despesa ${form.centro === "fixa" ? "fixa" : "variável"}` : "Nova despesa"}>
       <div className="grid grid-cols-2 gap-3">
         {editarId && <Field label="Classificação (coluna e Painel)" className="col-span-2"><div className="grid grid-cols-2 gap-2">{(["variavel", "fixa"] as const).map((c) => <Button key={c} type="button" variant={form.tipo === c ? "default" : "outline"} onClick={() => setForm({ ...form, tipo: c })}>{c === "fixa" ? <><Repeat size={16} />Fixa</> : <><Receipt size={16} />Variável</>}</Button>)}</div></Field>}
@@ -159,7 +161,7 @@ function Financeiro() {
 }
 
 type Evento = { id: string; tipo: "pagar" | "receber"; titulo: string; valor: number; feito: boolean; atrasado: boolean };
-function Calendario({ mes, hoje, faturas, pagamentos, pago, receitas, total, nome }: { mes: string; hoje: string; faturas: Fatura[]; pagamentos: Fatura[]; pago: number; receitas: ReturnType<typeof receitasDoMes>; total: (o: ReturnType<typeof receitasDoMes>[number]) => number; nome: (id: string) => string }) {
+function Calendario({ mes, hoje, faturas, pagamentos, pago, receitas, recebimentos, total, nome }: { mes: string; hoje: string; faturas: Fatura[]; pagamentos: Fatura[]; pago: number; receitas: Orcamento[]; recebimentos: ReturnType<typeof recebimentosNoPeriodo>; total: (o: Orcamento) => number; nome: (id: string) => string }) {
   const [ano, m] = mes.split("-").map(Number);
   const dias = new Date(Date.UTC(ano ?? 0, m ?? 0, 0)).getUTCDate();
   const inicio = new Date(Date.UTC(ano ?? 0, (m ?? 1) - 1, 1)).getUTCDay();
@@ -168,8 +170,9 @@ function Calendario({ mes, hoje, faturas, pagamentos, pago, receitas, total, nom
   faturas.forEach((f, i) => add(f.parcela.vencimento, { id: `f${i}`, tipo: "pagar", titulo: f.conta.descricao, valor: f.parcela.valor, feito: f.parcela.paga, atrasado: !f.parcela.paga && f.parcela.vencimento < hoje }));
   pagamentos.forEach((f, i) => add((f.parcela.dataPagamento || f.parcela.vencimento).slice(0, 10), { id: `p${i}`, tipo: "pagar", titulo: f.conta.descricao, valor: f.parcela.valor, feito: true, atrasado: false }));
   receitas.forEach((o) => { const d = (o.pago ? o.dataPagamento || o.data : o.data); add(d.slice(0, 10), { id: o.id, tipo: "receber", titulo: `#${o.numero} ${nome(o.clienteId)}`, valor: total(o), feito: !!o.pago, atrasado: false }); });
+  recebimentos.forEach((r) => add(r.data, { id: `r-${r.pedido.id}-${r.id}`, tipo: "receber", titulo: `#${r.pedido.numero} ${nome(r.pedido.clienteId)}`, valor: r.valor, feito: true, atrasado: false }));
   const celulas = [...Array(inicio).fill(null), ...Array.from({ length: dias }, (_, i) => i + 1)];
-  const recebido = receitas.filter((o) => o.pago).reduce((s, o) => s + total(o), 0);
+  const recebido = recebimentos.reduce((s, r) => s + r.valor, 0);
   return <div>
     <div className="mb-3 flex flex-wrap gap-4 text-xs text-muted-foreground">
       <span className="flex items-center gap-1"><ArrowUpRight size={14} className="text-destructive" />A pagar</span>

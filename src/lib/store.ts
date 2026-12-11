@@ -99,6 +99,8 @@ export type Orcamento = {
   linhas: LinhaOrc[];
   pago: boolean;
   dataPagamento?: string;
+  /** Histórico de recebimentos; data nula identifica entrada antiga sem data registrada. */
+  recebimentos?: RegistroRecebimento[];
   descricao?: string;
   linkToken?: string;
   /** Chave secreta que permite atualizar o link publicado. */
@@ -121,6 +123,7 @@ export type Orcamento = {
 };
 export const FORMAS_PAGAMENTO = ["Dinheiro", "Pix", "Cartão de crédito", "Cartão de débito", "Depósito", "Permuta", "Cheque", "Boleto à vista", "Boleto parcelado"] as const;
 export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
+export type RegistroRecebimento = { id: string; data: string | null; valor: number; forma: FormaPagamento | "" };
 export const TIPOS_ENTREGA = ["Retirada balcão", "Entrega motoboy", "Correios", "Transportadora", "Instalação Trik"] as const;
 export type TipoEntrega = (typeof TIPOS_ENTREGA)[number];
 export type Parcela = { vencimento: string; valor: number; paga: boolean; dataPagamento?: string };
@@ -598,8 +601,15 @@ export const subtotal = (db: DB, l: LinhaOrc, forma?: FormaPagamento | "") => l.
 export const totalItens = (db: DB, o: Orcamento) => round2(o.linhas.reduce((s, l) => s + subtotal(db, l, o.pagamento?.forma), 0));
 /** Total do orçamento = itens + valor da entrega + criação de arte. */
 export const totalOrc = (db: DB, o: Orcamento) => round2(totalItens(db, o) + (o.entrega?.valor || 0) + (o.criacao || 0) - (o.descontoRecebimento || 0));
-/** Saldo a pagar = total - valor de entrada (nunca negativo). */
-export const saldoOrc = (db: DB, o: Orcamento) => round2(Math.max(0, totalOrc(db, o) - (o.pagamento?.entrada || 0)));
+/** Compatibilidade: pedidos quitados antigos usam a baixa; entradas antigas não ganham data inventada. */
+export function recebimentosOrc(db: DB, o: Orcamento): RegistroRecebimento[] {
+  if (o.recebimentos) return o.recebimentos;
+  const valor = o.pago ? totalOrc(db, o) : o.pagamento?.entrada || 0;
+  return valor > 0 ? [{ id: `antigo-${o.id}`, data: o.pago ? o.dataPagamento || o.data : null, valor, forma: o.pagamento?.forma || "" }] : [];
+}
+export const valorRecebidoOrc = (db: DB, o: Orcamento) => round2(recebimentosOrc(db, o).reduce((s, r) => s + r.valor, 0));
+/** Saldo considera o histórico quando presente, preservando o formato antigo. */
+export const saldoOrc = (db: DB, o: Orcamento) => o.pago ? 0 : round2(Math.max(0, totalOrc(db, o) - valorRecebidoOrc(db, o)));
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 export const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 export const dataBR = (s?: string) => (s ? s.split("-").reverse().join("/") : "");
@@ -658,8 +668,9 @@ export function proximoNumeroOrcamento(db: DB): number {
 
 /** Nova revisão editável: preserva o orçamento original e recalcula pelos cadastros atuais. */
 export function revisarOrcamento(db: DB, o: Orcamento): Orcamento {
-  const { decisao: _d, linkToken: _t, ...base } = o;
+  const { decisao: _d, linkToken: _t, linkChave: _ch, recebimentos: _r, dataPagamento: _dp, descontoRecebimento: _dr, producaoEm: _p, avisadoEm: _a, entregueEm: _e, cobradoEm: _co, ...base } = o;
   return { ...base, id: uid(), numero: proximoNumeroOrcamento(db), status: "rascunho", pago: false,
+    ...(o.pagamento ? { pagamento: { ...o.pagamento, entrada: 0 } } : {}),
     linhas: o.linhas.map(({ congelado: _c, ...l }) => ({ ...l, id: uid() })) };
 }
 

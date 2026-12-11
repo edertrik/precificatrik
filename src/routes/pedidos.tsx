@@ -8,7 +8,7 @@ import { Badge, Field, Modal, PageHeader, Search, match } from "@/components/kit
 import { Th, useOrdem } from "@/components/ordenar";
 import { EtapasPedido, etapaAtual } from "@/components/etapas-pedido";
 import { receberPedido } from "@/lib/financeiro";
-import { camposBuscaPessoa, brl, dataBR, FORMAS_PAGAMENTO, round2, totalOrc, update, useDB, type FormaPagamento, type Orcamento } from "@/lib/store";
+import { camposBuscaPessoa, brl, dataBR, FORMAS_PAGAMENTO, recebimentosOrc, saldoOrc, valorRecebidoOrc, round2, totalOrc, update, useDB, type FormaPagamento, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/pedidos")({
   head: () => ({
@@ -35,11 +35,13 @@ function Pedidos() {
     (o, k) => (k === "numero" ? o.numero : k === "cliente" ? nome(o.clienteId) : k === "data" ? o.data : k === "etapa" ? etapaAtual(o) : k === "situacao" ? (o.pago ? 1 : 0) : totalOrc(db, o)),
   );
   const [pag, setPag] = useState<{ o: Orcamento; forma: FormaPagamento | ""; data: string; entrada: number; recebido: number; desconto: boolean } | null>(null);
+  const [historicoId, setHistoricoId] = useState<string | null>(null);
+  const historico = db.orcamentos.find((o) => o.id === historicoId);
   const confirmar = (o: Orcamento) => {
     const hoje = new Date();
     const data = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
     const total = totalOrc(db, { ...o, descontoRecebimento: 0 });
-    const entrada = o.pagamento?.entrada || 0;
+    const entrada = valorRecebidoOrc(db, o);
     setPag({ o, forma: o.pagamento?.forma ?? "", data, entrada, recebido: round2(Math.max(0, total - entrada)), desconto: false });
   };
   const totalPag = pag ? totalOrc(db, { ...pag.o, descontoRecebimento: 0 }) : 0;
@@ -80,11 +82,11 @@ function Pedidos() {
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
                 <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
                 <td><EtapasPedido o={o} /></td><td>{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone={o.cobradoEm ? "danger" : "warning"}>{o.cobradoEm ? "Cobrado · A receber" : o.pagamento?.entrada ? `Pago ${brl(o.pagamento.entrada)}` : "A receber"}</Badge>}{!!o.descontoRecebimento && <div className="mt-1 text-xs text-muted-foreground">Desconto {brl(o.descontoRecebimento)}</div>}</td>
-                <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
+                <td className="text-right font-semibold">{brl(totalOrc(db, o))}{!o.pago && <div className="text-xs font-normal text-muted-foreground">Saldo {brl(saldoOrc(db, o))}</div>}</td>
                 <td className="text-right">{!o.pago && <div className="flex flex-col items-end gap-1">
                   <Button size="sm" onClick={() => confirmar(o)}>Confirmar pagamento</Button>
                   <Button variant="ghost" size="sm" className={situacaoCobranca(o) === "cobrado" ? "bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive" : ""} title="Abre a cobrança pronta no WhatsApp do cliente" onClick={() => cobrar(o)}><MessageCircle size={14} />Cobrar</Button>
-                </div>}{o.pago && <MessageCircle size={16} className="ml-auto text-success" aria-label="Cobrança quitada" />}</td>
+                </div>}{o.pago && <MessageCircle size={16} className="ml-auto text-success" aria-label="Cobrança quitada" />}<Button variant="ghost" size="sm" onClick={() => setHistoricoId(o.id)}>Recebimentos</Button></td>
               </tr>
             ))}
             {!lista.length && <tr><td colSpan={7} className="text-center text-muted-foreground">Nenhum pedido.</td></tr>}
@@ -96,16 +98,30 @@ function Pedidos() {
           <div className="flex justify-between text-sm"><span>Total do pedido</span><b>{brl(totalPag)}</b></div>
           <Field label="Forma de pagamento"><select className="field" value={pag.forma} onChange={(e) => setPag({ ...pag, forma: e.target.value as FormaPagamento | "" })}><option value="">Selecione</option>{FORMAS_PAGAMENTO.map((f) => <option key={f}>{f}</option>)}</select></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Entrada já paga (R$)"><input className="field" type="number" min={0} step="0.01" value={pag.entrada} onChange={(e) => setPag({ ...pag, entrada: num(e.target.value) })} /></Field>
+            <Field label="Entrada já paga (R$)"><input className="field" type="number" min={0} step="0.01" readOnly={!!pag.o.recebimentos} value={pag.entrada} onChange={(e) => setPag({ ...pag, entrada: num(e.target.value) })} /></Field>
             <Field label="Valor recebido agora (R$)"><input className="field" type="number" min={0} step="0.01" value={pag.recebido} onChange={(e) => setPag({ ...pag, recebido: num(e.target.value) })} /></Field>
           </div>
           <Field label="Data do pagamento"><input className="field" type="date" value={pag.data} onChange={(e) => setPag({ ...pag, data: e.target.value })} /></Field>
+          <p className="text-xs text-muted-foreground">O valor recebido agora entra no caixa na data informada. Entradas antigas sem data ficam identificadas no histórico, sem somar ao caixa de um mês desconhecido.</p>
           {restante > 0 ? <div className="rounded-md border p-3 text-sm">
             <div className="mb-2 flex justify-between"><span>Restante</span><b>{brl(restante)}</b></div>
             <label className="flex items-center gap-2"><input type="radio" checked={!pag.desconto} onChange={() => setPag({ ...pag, desconto: false })} />Fica em aberto (pagamento parcial)</label>
             <label className="flex items-center gap-2"><input type="radio" checked={pag.desconto} onChange={() => setPag({ ...pag, desconto: true })} />Foi desconto — venda fecha em {brl(totalPag - restante)}</label>
           </div> : restante < 0 && <p className="text-sm text-destructive">Valor pago passa do total em {brl(-restante)}.</p>}
           <div className="flex justify-end gap-2"><button className="btn btn-ghost" onClick={() => setPag(null)}>Cancelar</button><button className="btn btn-primary" onClick={salvarPag}>Salvar</button></div>
+        </div>}
+      </Modal>
+      <Modal open={!!historico} onClose={() => setHistoricoId(null)} title={historico ? `Recebimentos — pedido #${historico.numero}` : ""}>
+        {historico && <div className="space-y-3">
+          <div className="flex justify-between text-sm"><span>Total do pedido</span><b>{brl(totalOrc(db, historico))}</b></div>
+          <div className="flex justify-between text-sm"><span>Total recebido</span><b>{brl(valorRecebidoOrc(db, historico))}</b></div>
+          <div className="flex justify-between text-sm"><span>Saldo a receber</span><b>{brl(saldoOrc(db, historico))}</b></div>
+          <table className="tbl"><thead><tr><th>Data</th><th>Forma</th><th>Valor recebido</th></tr></thead><tbody>
+            {recebimentosOrc(db, historico).map((r) => <tr key={r.id}><td>{r.data ? dataBR(r.data) : "Entrada antiga · sem data"}</td><td>{r.forma || "Não informada"}</td><td>{brl(r.valor)}</td></tr>)}
+            {!recebimentosOrc(db, historico).length && <tr><td colSpan={3}>Nenhum recebimento registrado.</td></tr>}
+          </tbody></table>
+          {recebimentosOrc(db, historico).some((r) => !r.data) && <p className="text-xs text-muted-foreground">Entradas sem data reduzem o saldo, mas não entram no caixa mensal até que a data seja conhecida.</p>}
+          <div className="flex justify-end"><Button variant="outline" onClick={() => setHistoricoId(null)}>Fechar</Button></div>
         </div>}
       </Modal>
     </div>
