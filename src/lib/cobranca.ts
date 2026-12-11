@@ -1,6 +1,9 @@
 import { brl, materiaisLinha, saldoOrc, totalOrc, type DB, type Orcamento } from "./store";
 
-export const chavePixCobranca = (db: DB): string => db.empresa.cnpj.trim() || "27.701.458/0001-24";
+export const chavePixCobranca = (db: DB): string => {
+  const cnpj = db.empresa.cnpj.trim();
+  return !cnpj || cnpj.replace(/\D/g, "") === "00000000000100" ? "27.701.458/0001-24" : cnpj;
+};
 
 export function situacaoCobranca(o: Orcamento): "pago" | "cobrado" | "entregue" | "aberto" {
   if (o.pago) return "pago";

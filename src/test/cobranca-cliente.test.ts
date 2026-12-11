@@ -25,6 +25,12 @@ describe("cobrança do cliente", () => {
     expect(chavePixCobranca(db())).toBe("27.701.458/0001-24");
   });
 
+  it("substitui o CNPJ provisório de zeros pela chave Pix informada", () => {
+    const dados = db();
+    dados.empresa.cnpj = "00.000.000/0001-00";
+    expect(chavePixCobranca(dados)).toBe("27.701.458/0001-24");
+  });
+
   it("prioriza o CNPJ cadastrado pela empresa", () => {
     const dados = db();
     dados.empresa.cnpj = "12.345.678/0001-90";

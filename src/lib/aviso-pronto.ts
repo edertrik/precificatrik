@@ -1,5 +1,6 @@
 import { brl, saldoOrc, totalOrc, type DB, type Orcamento } from "./store";
 import { companyDetails } from "./company";
+import { chavePixCobranca } from "./cobranca";
 
 export const HORARIO_ATENDIMENTO = "Segunda a sexta, das 8h às 12h e das 13h30 às 17h30";
 
@@ -14,6 +15,7 @@ export function mensagemPronto(db: DB, o: Orcamento): string {
     `Valor do pedido: ${brl(total)}`,
   ];
   if (o.pagamento?.forma) linhas.push(`Forma de pagamento: ${o.pagamento.forma}`);
+  if (o.pagamento?.forma === "Pix") linhas.push(`Chave PIX (CNPJ): ${chavePixCobranca(db)}`);
   if (o.pago) linhas.push("Pagamento: já recebido");
   else if (o.pagamento?.entrada) linhas.push(`Entrada paga: ${brl(o.pagamento.entrada)} · Saldo a pagar: ${brl(saldoOrc(db, o))}`);
   linhas.push("", `Retire em: ${emp.nomeFantasia || emp.nome}`);
