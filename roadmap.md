@@ -142,3 +142,7 @@
 # Referência visual do fluxo de caixa
 - [x] Adaptar cartões, gráfico, resumo mensal e detalhamento por fonte/forma ao HTML enviado, sem importar totais fixos nem repetir contas a receber.
 - [x] Conferir na tela e testar o fluxo preservado.
+
+# Captura do fluxo de caixa
+- [x] Aplicar Ano todo/meses, resultado em destaque, recebido/pago/a receber e formas por período sem copiar valores.
+- [x] Conferir seleção e totais na tela, computador e celular.

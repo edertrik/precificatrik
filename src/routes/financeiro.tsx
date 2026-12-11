@@ -12,7 +12,8 @@ import { dataValida, desfazerPagamento, deslocarMes, editarConta, excluirConta, 
 import { camposBuscaPessoa, brl, dataBR, gerarParcelasEmDatas, saldoOrc, uid, update, useDB, type CentroDespesa, type ContaPagar, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/financeiro")({
-  validateSearch: (s: Record<string, unknown>): { categoriaCaixa?: string; formaCaixa?: string; limiteCaixa?: number } => ({
+  validateSearch: (s: Record<string, unknown>): { periodoCaixa?: string; categoriaCaixa?: string; formaCaixa?: string; limiteCaixa?: number } => ({
+    ...(typeof s["periodoCaixa"] === "string" ? { periodoCaixa: s["periodoCaixa"] } : {}),
     ...(typeof s["categoriaCaixa"] === "string" ? { categoriaCaixa: s["categoriaCaixa"] } : {}),
     ...(typeof s["formaCaixa"] === "string" ? { formaCaixa: s["formaCaixa"] } : {}),
     ...(typeof s["limiteCaixa"] === "number" && Number.isFinite(s["limiteCaixa"]) ? { limiteCaixa: s["limiteCaixa"] } : {}),
