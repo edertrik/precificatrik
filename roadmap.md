@@ -1,7 +1,8 @@
 # Google Search Console
-- [ ] Confirmar a conta conectada e selecionar a propriedade verificada do domínio publicado.
-- [ ] Concluir a verificação e garantir um sitemap válido no domínio principal.
-- [ ] Enviar o sitemap e confirmar o resultado no Search Console.
+- [x] Confirmar a conta conectada e obter a etiqueta de verificação do domínio principal.
+- [x] Preparar e validar na prévia a etiqueta e o sitemap com as páginas pública e de contato.
+- [ ] Publicar a etiqueta e o sitemap: aguardando aprovação de publicação.
+- [ ] Corrigir o DNS externo do domínio principal, concluir a verificação e enviar o sitemap.
 
 # Melhorias das configurações
 ## Conferência da precificação personalizada
