@@ -138,3 +138,7 @@
 - [x] Conferir os dois extratos enviados e transferências; não publicar dados bancários no código.
 - [x] Testar cálculos, importação e persistência na tela.
 - [x] Classificar todos os Pix da InfinitePay ao titular como retiradas, conforme confirmação do usuário.
+
+# Referência visual do fluxo de caixa
+- [x] Adaptar cartões, gráfico, resumo mensal e detalhamento por fonte/forma ao HTML enviado, sem importar totais fixos nem repetir contas a receber.
+- [x] Conferir na tela e testar o fluxo preservado.
