@@ -146,3 +146,8 @@
 # Captura do fluxo de caixa
 - [x] Aplicar Ano todo/meses, resultado em destaque, recebido/pago/a receber e formas por período sem copiar valores.
 - [x] Conferir seleção e totais na tela, computador e celular.
+
+# Dinheiro recebido por mês
+- [x] Registrar os totais informados de janeiro a novembro de 2026 sem criar datas ou pagamentos fictícios.
+- [x] Somar os totais às entradas em dinheiro sem duplicar recebimentos datados e calcular dezembro pelo sistema.
+- [x] Testar valores, persistência e apresentação no fluxo de caixa.

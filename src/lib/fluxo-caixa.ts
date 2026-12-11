@@ -1,10 +1,11 @@
 import { dataValida, pagamentosDoMes, recebimentosNoPeriodo, tipoConta } from "./financeiro";
+import { dinheiroInformadoNoAno, dinheiroInformadoNoMes } from "./dinheiro-mensal";
 import { round2, uid, type DB } from "./store";
 
 export const CATEGORIAS_CAIXA = ["Pix de clientes", "Cobrança (boleto)", "TED", "Cartão InfinitePay", "Dinheiro em caixa", "Vendas", "Fornecedores (gráfica/insumos)", "Folha / Funcionários", "Aluguel", "Terceirizados", "Fatura do cartão", "Empréstimo (parcela)", "Empréstimo recebido", "Contas fixas", "Impostos e taxas", "Publicidade", "Tarifas bancárias", "Retiradas do titular", "Outras despesas", "Transferência interna"] as const;
 export const FORMAS_CAIXA = ["Pix", "Depósito / TED", "Boleto", "Débito", "Crédito", "Cartão InfinitePay", "Dinheiro", "Cheque", "Permuta", "Não informada"] as const;
 export type LancamentoCaixa = { id: string; data: string; descricao: string; valor: number; origem: "banco" | "infinitepay" | "dinheiro"; categoria: string; forma: string; documento?: string; vinculo?: string; pendente?: boolean; confirmado?: boolean };
-export type MovimentoCaixa = Omit<LancamentoCaixa, "origem"> & { origem: LancamentoCaixa["origem"] | "pedido" | "conta" };
+export type MovimentoCaixa = Omit<LancamentoCaixa, "origem"> & { origem: LancamentoCaixa["origem"] | "pedido" | "conta"; /** O total mensal informado já substitui esta entrada nas somas. */ cobertoPeloTotalMensal?: boolean };
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
 // O documento bancário/horário diferencia cobranças legítimas com data e valor iguais.
 export const chaveCaixa = (l: LancamentoCaixa) => JSON.stringify([l.origem, l.data, norm(l.descricao), Math.round(l.valor * 100), l.documento?.trim() ?? ""]);
@@ -104,11 +105,17 @@ export function movimentosCaixa(db: DB, ano: string): MovimentoCaixa[] {
   const sistema = movimentosSistema(db, ano);
   // Um vínculo só substitui o original enquanto data e valor continuarem iguais.
   const validos = new Set(importados.filter((l) => l.vinculo && candidatosCaixa(l, sistema).some((s) => s.id === l.vinculo)).map((l) => l.vinculo));
-  return [...sistema.filter((s) => !validos.has(s.id)), ...importados.map((l) => ({ ...l, pendente: l.pendente || !!l.vinculo && !validos.has(l.vinculo) || l.origem !== "dinheiro" && !l.confirmado && !l.vinculo && candidatosCaixa(l, sistema).length > 0 }))].sort((a, b) => b.data.localeCompare(a.data));
+  return [...sistema.filter((s) => !validos.has(s.id)), ...importados.map((l) => ({ ...l, pendente: l.pendente || !!l.vinculo && !validos.has(l.vinculo) || l.origem !== "dinheiro" && !l.confirmado && !l.vinculo && candidatosCaixa(l, sistema).length > 0 }))]
+    .map((l) => ({ ...l, cobertoPeloTotalMensal: dinheiroInformadoNoMes(db, l.data.slice(0, 7)) > 0 && l.valor > 0 && l.forma === "Dinheiro" && (l.origem === "pedido" || l.origem === "dinheiro") }))
+    .sort((a, b) => b.data.localeCompare(a.data));
 }
-export function resumoCaixa(lista: MovimentoCaixa[]) {
+export function resumoCaixa(lista: MovimentoCaixa[], dinheiroInformado = 0) {
   const somar = (linhas: MovimentoCaixa[]) => linhas.reduce((s, l) => s + Math.round(Math.abs(l.valor) * 100), 0) / 100;
-  const efetivos = lista.filter((l) => !l.pendente && l.categoria !== "Transferência interna");
-  const recebido = somar(efetivos.filter((l) => l.valor > 0)); const pago = somar(efetivos.filter((l) => l.valor < 0));
+  const efetivos = lista.filter((l) => !l.pendente && !l.cobertoPeloTotalMensal && l.categoria !== "Transferência interna");
+  const recebido = round2(somar(efetivos.filter((l) => l.valor > 0)) + dinheiroInformado); const pago = somar(efetivos.filter((l) => l.valor < 0));
   return { recebido, pago, liquido: round2(recebido - pago), transferencias: lista.filter((l) => l.categoria === "Transferência interna").length, pendentes: lista.filter((l) => l.pendente).length };
+}
+/** O total informado entra uma única vez; dezembro e meses sem total usam só os recebimentos datados. */
+export function resumoCaixaPeriodo(db: DB, lista: MovimentoCaixa[], periodo: string) {
+  return resumoCaixa(lista, periodo.length === 7 ? dinheiroInformadoNoMes(db, periodo) : dinheiroInformadoNoAno(db, periodo));
 }

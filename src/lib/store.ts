@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { normalizeTheme, type ThemeId } from "./themes";
 import { importarCatalogo, somenteLista } from "./catalogo";
 import { inicializarModeloDespesasFixas } from "./modelo-despesas-fixas";
+import { inicializarDinheiroMensal } from "./dinheiro-mensal";
 import { excluirForaDaLista, inicializarListaAtualizada } from "./lista-atualizacao";
 import { aplicarVinculos } from "./vinculos";
 import { consultarEmpresaCNPJ } from "./cnpj.functions";
@@ -204,6 +205,9 @@ export type DB = {
   /** Extratos e dinheiro do fluxo de caixa; não alimentam custos nem preços. */
   lancamentosCaixa?: import("./fluxo-caixa").LancamentoCaixa[];
   ajustesCaixa?: Record<string, { categoria?: string; forma?: string }>;
+  /** Totais mensais de dinheiro informados, separados dos recebimentos com data. */
+  totaisDinheiro?: Record<string, number>;
+  dinheiroMensalVersao?: number;
   leads?: Lead[];
   pessoas: Pessoa[];
   produtos: Produto[];
@@ -338,7 +342,7 @@ const serverSnap = seed("2026-01-01");
 function inicializarDados(parsed: DB): DB {
   const catalogo = parsed.listaPlanilhaVersao === 1 ? parsed : somenteLista(importarCatalogo(parsed));
   const migrado = inicializarNumeracaoOrcamentos(aplicarVinculos(excluirForaDaLista(inicializarListaAtualizada(removerHoraFuncionario(inicializarModeloDespesasFixas(aplicarCustosSimplificados({ ...catalogo, tema: normalizeTheme(parsed.tema) })))))));
-  return sincronizarCustos(confirmarPrecificacao(migrado));
+  return sincronizarCustos(confirmarPrecificacao(inicializarDinheiroMensal(migrado)));
 }
 
 function load(): DB {
