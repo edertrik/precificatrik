@@ -162,3 +162,8 @@
 - [x] Atualizar brace-expansion, js-yaml, seroval, zod, ws e source-map-js pelas versões compatíveis e conferir o lockfile.
 - [x] Executar os 291 testes e conferir a exportação de Excel na tela.
 - [ ] Resolver glob, uuid e unzipper do exceljs: aguardam uma versão do exceljs com faixas compatíveis com as correções; a versão publicada 4.4.0 mantém faixas antigas.
+
+# Ideias da calculadora Maleta da Gráfica
+- [x] Conferir no orçamento o consumo real de bobina e chapa (formato no cadastro do material), só na tela, sem mudar preços.
+- [ ] Comparar a oferta do cliente com o lucro estimado: aguarda escolha do usuário.
+- [ ] Documentos de produção (ordem de serviço, aprovação de arte, recibo do sinal): aguarda escolha do usuário.

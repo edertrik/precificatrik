@@ -49,6 +49,28 @@ function Extra<T extends CadastroExtra>({ v, set, campos }: { v: T; set: (v: T) 
     <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={ativo(v)} onChange={(e) => set({ ...v, ativo: e.target.checked })} />Ativo (aparece no orçamento)</label></>;
 }
 
+/** Formato de compra (bobina ou chapa) usado apenas para conferir o consumo nos orçamentos. */
+function FormatoCompraCampos({ mat, set }: { mat: Material; set: (m: Material) => void }) {
+  const f = mat.formatoCompra;
+  const semFormato = () => { const { formatoCompra: _f, ...rest } = mat; set(rest); };
+  const num = (v: string) => Math.max(0, +v.replace(",", ".") || 0);
+  return <>
+    <Field label="Formato de compra" className="col-span-2">
+      <select aria-label="Formato de compra" className="field" value={f?.tipo ?? ""} onChange={(e) => e.target.value === "bobina" ? set({ ...mat, formatoCompra: { tipo: "bobina", largura: 0 } }) : e.target.value === "chapa" ? set({ ...mat, formatoCompra: { tipo: "chapa", largura: 0, altura: 0 } }) : semFormato()}>
+        <option value="">Não conferir consumo</option><option value="bobina">Bobina (rolo)</option><option value="chapa">Chapa</option>
+      </select>
+    </Field>
+    {f?.tipo === "bobina" && <Field label="Largura da bobina (m)" className="col-span-2">
+      <input aria-label="Largura da bobina" className="field" type="number" min={0} step="0.01" value={f.largura || ""} onChange={(e) => set({ ...mat, formatoCompra: { tipo: "bobina", largura: num(e.target.value) } })} />
+    </Field>}
+    {f?.tipo === "chapa" && <>
+      <Field label="Largura da chapa (m)"><input aria-label="Largura da chapa" className="field" type="number" min={0} step="0.01" value={f.largura || ""} onChange={(e) => set({ ...mat, formatoCompra: { ...f, largura: num(e.target.value) } })} /></Field>
+      <Field label="Altura da chapa (m)"><input aria-label="Altura da chapa" className="field" type="number" min={0} step="0.01" value={f.altura || ""} onChange={(e) => set({ ...mat, formatoCompra: { ...f, altura: num(e.target.value) } })} /></Field>
+    </>}
+    {f && <p className="col-span-2 -mt-2 text-xs text-muted-foreground">Usado só para mostrar no orçamento quanto material o pedido realmente gasta. Não muda nenhum preço.</p>}
+  </>;
+}
+
 function salvarItem<K extends Aba>(aba: K, item: DB[K][number]) {
   const it = { ...item, id: item.id || uid() };
   update((d) => {
@@ -200,6 +222,7 @@ export function Itens() {
           <Field label="Preço (R$)"><input className="field" type="number" step="0.01" value={mat.preco} onChange={(e) => setMat({ ...mat, preco: +e.target.value })} /></Field>
           <Field label="Cobrança" className="col-span-2"><select className="field" value={mat.unidade} onChange={(e) => setMat({ ...mat, unidade: e.target.value as Material["unidade"] })}><option value="m2">Por m²</option><option value="un">Unitário</option></select></Field>
           <Extra v={mat} set={setMat} campos={["categoria", "fornecedor", "dimensoes", "perda"]} />
+          {mat.unidade === "m2" && <FormatoCompraCampos mat={mat} set={setMat} />}
           <Field label="Aparece nos produtos" className="col-span-2"><Checks opts={db.produtos} value={mat.produtos} onChange={(v) => setMat({ ...mat, produtos: v })} /></Field>
           <div className="col-span-2"><Save onSave={() => { if (!mat.nome) return; salvarItem("materiais", mat); setMat(null); }} /></div>
         </div>)}

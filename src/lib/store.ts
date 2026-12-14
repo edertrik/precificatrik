@@ -7,6 +7,7 @@ import { excluirForaDaLista, inicializarListaAtualizada } from "./lista-atualiza
 import { aplicarVinculos } from "./vinculos";
 import { consultarEmpresaCNPJ } from "./cnpj.functions";
 import { validarCNPJ } from "./cnpj";
+import type { FormatoCompra } from "./aproveitamento";
 
 export type Unidade = "m2" | "un";
 export const UNIDADES_MEDIDA = ["un", "m", "m²", "ml (metro linear)", "cm", "mm", "kg", "g", "L", "mL", "h", "min", "serviço", "pacote", "folha", "par", "kit"] as const;
@@ -56,6 +57,8 @@ export type Material = {
   preco: number;
   unidade: Unidade;
   produtos: string[];
+  /** Bobina ou chapa em que o material é comprado; só para conferir consumo no orçamento. */
+  formatoCompra?: FormatoCompra;
 } & CadastroExtra;
 export type Acabamento = {
   id: string;
