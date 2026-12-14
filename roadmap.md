@@ -167,3 +167,8 @@
 - [x] Conferir no orçamento o consumo real de bobina e chapa (formato no cadastro do material), só na tela, sem mudar preços.
 - [ ] Comparar a oferta do cliente com o lucro estimado: aguarda escolha do usuário.
 - [ ] Documentos de produção (ordem de serviço, aprovação de arte, recibo do sinal): aguarda escolha do usuário.
+
+# Catálogo comercial de comunicação visual
+- [x] Criar página com os produtos ativos de comunicação visual, sem custos, margens ou preços de mercado.
+- [x] Gerar PDF com identidade e contatos da empresa, sem prometer prazos ou serviços não confirmados.
+- [x] Testar seleção dos produtos, geração do PDF e uso no computador e no celular.
