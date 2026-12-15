@@ -1,7 +1,7 @@
 import { enviarAvisoPronto } from "@/lib/aviso-pronto";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, Trash2, Plus, Printer, Download, CheckCircle2, MessageCircle, Save, Link2, Search as SearchIcon, UserPlus } from "lucide-react";
+import { ImagePlus, Trash2, Plus, Printer, Download, CheckCircle2, MessageCircle, Save, Link2, Search as SearchIcon, UserPlus, Pencil, X } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { companyDetails } from "@/lib/company";
 import { compartilharOrcamento, verOrcamento } from "@/lib/orcamento-online.functions";
@@ -15,7 +15,7 @@ import { QuotePrint } from "@/components/quote-print";
 import { baixarPdfOrcamento } from "@/lib/pdf-orcamento";
 import { ComposicaoPreco } from "@/components/composicao-preco";
 import { ConsumoMaterial } from "@/components/consumo-material";
-import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, proximoNumeroOrcamento, uid, update, compactarLayouts, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
+import { camposBuscaPessoa, ativo, materiaisLinha, brl, dataBR, precoUnit, precoBase, cobraPorM2, ajustarSubtotal, subtotal, totalItens, totalOrc, saldoOrc, FORMAS_PAGAMENTO, TIPOS_ENTREGA, congelarOrcamento, revisarOrcamento, liberarEdicaoPedido, salvarAlteracaoPedido, proximoNumeroOrcamento, uid, update, compactarLayouts, useDB, type LinhaOrc, type Orcamento } from "@/lib/store";
 
 export const Route = createFileRoute("/orcamentos/$id")({
   staticData: { sitemap: false },
@@ -41,6 +41,8 @@ function Editor() {
   const [orc, setOrc] = useState<Orcamento | null>(null);
   const [buscaCliente, setBuscaCliente] = useState("");
   const [novoCliente, setNovoCliente] = useState<{ aberto: boolean; nome: string }>({ aberto: false, nome: "" });
+  /** Versão aprovada guardada enquanto o pedido está aberto pelo botão Editar. */
+  const [edicao, setEdicao] = useState<Orcamento | null>(null);
 
   useEffect(() => {
     if (orc) return;
@@ -84,9 +86,12 @@ function Editor() {
     .filter((p) => p.tipo === "cliente")
     .filter((p) => match(buscaCliente, ...camposBuscaPessoa(p)));
 
+  const ro = orc.status === "aprovado" && !edicao;
+  const ultimaAlteracao = orc.alteracoes?.at(-1);
   const salvar = (status = orc.status) => {
     if (!orc.clienteId) { toast.error("Selecione o cliente"); return false; }
-    const o = status === "aprovado" ? congelarOrcamento(db, { ...orc, status }) : { ...orc, status };
+    const o = edicao ? salvarAlteracaoPedido(db, edicao, orc, new Date().toISOString()) : status === "aprovado" ? congelarOrcamento(db, { ...orc, status }) : { ...orc, status };
+    if (edicao) { setEdicao(null); if (o === edicao) toast.info("Nenhuma alteração feita no pedido"); else toast.success("Alteração salva com a data de hoje"); }
     const gravar = () => update((d) => ({ ...d, orcamentos: d.orcamentos.some((x) => x.id === o.id) ? d.orcamentos.map((x) => (x.id === o.id ? o : x)) : [...d.orcamentos, o] }));
     try {
       gravar();
@@ -154,7 +159,9 @@ function Editor() {
   };
 
   const acoes = (<>
-        <button className="btn btn-ghost" onClick={() => salvar() && toast.success("Orçamento salvo")}><Save size={16} />Salvar</button>
+        {ro && <button className="btn btn-primary" title="Libera o pedido aprovado para alterar itens, quantidades ou valores" onClick={() => { setEdicao(orc); setOrc(liberarEdicaoPedido(db, orc)); }}><Pencil size={16} />Editar</button>}
+        {edicao && <button className="btn btn-ghost" onClick={() => { setOrc(edicao); setEdicao(null); }}><X size={16} />Cancelar edição</button>}
+        {!ro && <button className={`btn ${edicao ? "btn-primary" : "btn-ghost"}`} onClick={() => { const alterou = !!edicao; if (salvar() && !alterou) toast.success("Orçamento salvo"); }}><Save size={16} />{edicao ? "Salvar alteração" : "Salvar"}</button>}
         <button className="btn btn-ghost" onClick={linkCliente}><Link2 size={16} />Link de aprovação</button>
         <button className="btn btn-ghost" onClick={whatsapp}><MessageCircle size={16} />WhatsApp</button>
         <Button variant="secondary" onClick={async () => {
@@ -164,17 +171,23 @@ function Editor() {
         }}><Printer size={16} />PDF</Button>
         <Button variant="outline" title="Salva o PDF do orçamento no computador ou no celular" onClick={baixarPdf}><Download size={16} />Baixar PDF</Button>
         <button className="btn btn-ghost" title="Avisa o cliente pelo WhatsApp que o pedido está pronto" onClick={avisarPronto}><MessageCircle size={16} />Avisar cliente</button>
-        {orc.status === "aprovado" && <button className="btn btn-ghost" title="Cria uma cópia editável e preserva esta versão" onClick={() => { const r = revisarOrcamento(db, orc); update((d) => ({ ...d, orcamentos: [...d.orcamentos, r] })); nav({ to: "/orcamentos/$id", params: { id: r.id } }); toast.success(`Revisão #${r.numero} criada`); }}><Plus size={16} />Nova revisão</button>}
+        {orc.status === "aprovado" && !edicao && <button className="btn btn-ghost" title="Cria uma cópia editável e preserva esta versão" onClick={() => { const r = revisarOrcamento(db, orc); update((d) => ({ ...d, orcamentos: [...d.orcamentos, r] })); nav({ to: "/orcamentos/$id", params: { id: r.id } }); toast.success(`Revisão #${r.numero} criada`); }}><Plus size={16} />Nova revisão</button>}
         {orc.status !== "aprovado" && !orc.decisao && <button className="btn btn-primary" onClick={() => salvar("aprovado") && toast.success("Aprovado! Virou pedido em contas a receber")}><CheckCircle2 size={16} />Aprovar</button>}
   </>);
 
   return (
     <div>
-      <PageHeader title={`Orçamento #${orc.numero}`} sub={`Status: ${orc.status}`}>
+      <PageHeader title={`Orçamento #${orc.numero}`} sub={`Status: ${orc.status}${ultimaAlteracao ? ` · Alterado em ${new Date(ultimaAlteracao).toLocaleDateString("pt-BR")}` : ""}`}>
         {acoes}
       </PageHeader>
 
       <QuotePrint db={db} orc={orc} />
+
+      {orc.status === "aprovado" && <div className={`card-glow no-print mb-4 p-3 text-sm ${edicao ? "border-primary" : ""}`} role="status">
+        {edicao ? <><strong>Editando pedido aprovado.</strong> Ao salvar, fica registrada a data de hoje como alteração; os itens que você não mexer mantêm o valor aprovado.</>
+          : <><strong>Pedido aprovado — travado para edição.</strong> Use <strong>Editar</strong> para alterar itens, quantidades ou valores.</>}
+        {!!orc.alteracoes?.length && <p className="mt-1 text-muted-foreground">Data do pedido: {dataBR(orc.data)} · Alterações: {orc.alteracoes.map((a) => new Date(a).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })).join(", ")}</p>}
+      </div>}
 
       {orc.decisao && <div className={`card-glow no-print mb-4 p-4 ${orc.decisao.status === "aprovado" ? "border-primary" : "border-destructive"}`}>
         <strong>{orc.decisao.status === "aprovado" ? "Aprovado" : "Recusado"} pelo cliente</strong> em {new Date(orc.decisao.em).toLocaleString("pt-BR")} por {orc.decisao.nome}
@@ -191,11 +204,12 @@ function Editor() {
                 className="field pl-8"
                 placeholder="Buscar cliente pelo nome..."
                 aria-label="Buscar cliente"
+                disabled={ro}
                 value={buscaCliente}
                 onChange={(e) => setBuscaCliente(e.target.value)}
               />
             </div>
-            <button className="btn btn-primary whitespace-nowrap" onClick={() => setNovoCliente({ aberto: true, nome: buscaCliente.trim() })}>
+            <button className="btn btn-primary whitespace-nowrap" disabled={ro} onClick={() => setNovoCliente({ aberto: true, nome: buscaCliente.trim() })}>
               <UserPlus size={16} />Cadastrar novo cliente
             </button>
           </div>
@@ -228,7 +242,7 @@ function Editor() {
             {cliente.endereco && <p className="text-muted-foreground">{cliente.endereco}</p>}
           </div>}
         </Field>
-        <Field label="Data"><input type="date" className="field" value={orc.data} onChange={(e) => setOrc({ ...orc, data: e.target.value })} /></Field>
+        <Field label="Data"><input type="date" className="field" disabled={ro} value={orc.data} onChange={(e) => setOrc({ ...orc, data: e.target.value })} /></Field>
       </div>
 
       <div className="card-glow no-print overflow-x-auto p-4">
@@ -253,27 +267,27 @@ function Editor() {
               return (
                 <tr key={l.id} className="align-top">
                   <td className="p-1 pt-3 text-center text-muted-foreground">{i + 1}</td>
-                  <td className="w-16 p-1"><input aria-label="Quantidade" className="field" type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
-                  <td className="p-1"><select aria-label="Produto" className="field" value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, processoId: "", materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
+                  <td className="w-16 p-1"><input aria-label="Quantidade" className="field" disabled={ro} type="number" min={1} value={l.quant} onChange={(e) => setLinha(l.id, { quant: +e.target.value })} /></td>
+                  <td className="p-1"><select aria-label="Produto" className="field" disabled={ro} value={l.produtoId} onChange={(e) => setLinha(l.id, { produtoId: e.target.value, processoId: "", materialId: "", materiaisExtras: [], acabamentoIds: [] })}>
                     <option value="">—</option>{db.produtos.filter((p) => ativo(p) || p.id === l.produtoId).map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="p-1"><Acabs label="Material" vazio={l.produtoId ? "Nenhum material para este produto" : "Escolha o produto primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /><ConsumoMaterial db={db} l={l} /></td>
-                  <td className="p-1"><select aria-label="Processo" className="field" value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value })}>
+                  <td className="p-1"><Acabs disabled={ro} label="Material" vazio={l.produtoId ? "Nenhum material para este produto" : "Escolha o produto primeiro"} opts={mats} value={selMats} onChange={(v) => setLinha(l.id, { materialId: v[0] ?? "", materiaisExtras: v.slice(1) })} /><ConsumoMaterial db={db} l={l} /></td>
+                  <td className="p-1"><select aria-label="Processo" className="field" disabled={ro} value={l.processoId} onChange={(e) => setLinha(l.id, { processoId: e.target.value })}>
                     <option value="">{selMats.length ? "—" : "Escolha o material"}</option>{procs.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select></td>
-                  <td className="w-48 p-1"><Acabs label="Acabamento" vazio={selMats.length ? "Nenhum acabamento para o material" : "Escolha o material primeiro"} opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
+                  <td className="w-48 p-1"><Acabs disabled={ro} label="Acabamento" vazio={selMats.length ? "Nenhum acabamento para o material" : "Escolha o material primeiro"} opts={acabs} value={l.acabamentoIds} onChange={(v) => setLinha(l.id, { acabamentoIds: v })} /></td>
                   <td className="w-32 p-1">
-                    <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={!!l.congelado}
+                    <input aria-label="Valor do metro quadrado ou unitário" className={`field text-right ${l.precoManual !== undefined ? "border-primary" : ""}`} type="number" step="0.01" min={0} disabled={ro || !!l.congelado}
                       value={l.precoManual !== undefined ? Math.round(l.precoManual * 100) / 100 : precoBase(db, l, pag.forma)} onChange={(e) => setLinha(l.id, { precoManual: e.target.value === "" ? undefined : Math.max(0, +e.target.value) })} />
                     <p className="mt-0.5 text-[11px] text-muted-foreground">{cobraPorM2(db, l) ? "por m²" : "por unidade · medidas só informativas"}{l.precoManual !== undefined && !l.congelado && <> · <button type="button" className="underline" onClick={() => setLinha(l.id, { precoManual: undefined })}>sugerido {brl(precoBase(db, { ...l, precoManual: undefined }, pag.forma))}</button></>}</p>
                     <ComposicaoPreco linha={l} forma={pag.forma} />
                   </td>
-                  <td className="w-20 p-1"><input aria-label="Altura" className="field text-center" type="number" step="0.01" value={l.altura} onChange={(e) => setLinha(l.id, { altura: +e.target.value })} /></td>
+                  <td className="w-20 p-1"><input aria-label="Altura" className="field text-center" disabled={ro} type="number" step="0.01" value={l.altura} onChange={(e) => setLinha(l.id, { altura: +e.target.value })} /></td>
                   <td className="pt-3 text-muted-foreground">x</td>
-                  <td className="w-20 p-1"><input aria-label="Largura" className="field text-center" type="number" step="0.01" value={l.largura} onChange={(e) => setLinha(l.id, { largura: +e.target.value })} /></td>
+                  <td className="w-20 p-1"><input aria-label="Largura" className="field text-center" disabled={ro} type="number" step="0.01" value={l.largura} onChange={(e) => setLinha(l.id, { largura: +e.target.value })} /></td>
                   <td className="p-1 pt-3 text-right">{brl(precoUnit(db, l, pag.forma))}</td>
-                  <td className="w-32 min-w-32 p-1 text-right font-semibold"><div className="flex items-center gap-1"><SubtotalInput value={subtotal(db, l, pag.forma)} disabled={!!l.congelado || l.quant <= 0 || (cobraPorM2(db, l) && (l.altura <= 0 || l.largura <= 0))} onChange={(valor) => setLinha(l.id, ajustarSubtotal(db, l, valor))} /><AlertaMargem db={db} l={l} forma={pag.forma} /></div></td>
+                  <td className="w-32 min-w-32 p-1 text-right font-semibold"><div className="flex items-center gap-1"><SubtotalInput value={subtotal(db, l, pag.forma)} disabled={ro || !!l.congelado || l.quant <= 0 || (cobraPorM2(db, l) && (l.altura <= 0 || l.largura <= 0))} onChange={(valor) => setLinha(l.id, ajustarSubtotal(db, l, valor))} /><AlertaMargem db={db} l={l} forma={pag.forma} /></div></td>
                   <td className="no-print whitespace-nowrap p-1">
-                    <LayoutBtn value={l.layout} onChange={(v) => setLinha(l.id, { layout: v })} />
-                    <button className="btn btn-danger px-2" aria-label="Excluir linha" onClick={() => setOrc({ ...orc, linhas: orc.linhas.filter((x) => x.id !== l.id) })}><Trash2 size={18} /></button>
+                    <LayoutBtn disabled={ro} value={l.layout} onChange={(v) => setLinha(l.id, { layout: v })} />
+                    <button className="btn btn-danger px-2" aria-label="Excluir linha" disabled={ro} onClick={() => setOrc({ ...orc, linhas: orc.linhas.filter((x) => x.id !== l.id) })}><Trash2 size={18} /></button>
                   </td>
                 </tr>
               );
@@ -281,31 +295,31 @@ function Editor() {
           </tbody>
         </table>
         <div className="mt-4 flex items-center justify-between">
-          <button className="btn btn-ghost no-print" onClick={() => setOrc({ ...orc, linhas: [...orc.linhas, novaLinha()] })}><Plus size={16} />Adicionar linha</button>
+          <button className="btn btn-ghost no-print" disabled={ro} onClick={() => setOrc({ ...orc, linhas: [...orc.linhas, novaLinha()] })}><Plus size={16} />Adicionar linha</button>
           <div className="text-right"><div className="text-xs text-muted-foreground">Itens</div><div className="font-semibold">{brl(itens)}</div></div>
         </div>
         {orc.linhas.some((l) => l.layout) && (
           <div className="mt-4 flex flex-wrap gap-3">
-            {orc.linhas.map((l, i) => l.layout && <figure key={l.id} className="relative text-xs"><button type="button" aria-label={`Excluir layout item ${i + 1}`} className="no-print absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground shadow" onClick={() => setLinha(l.id, { layout: undefined })}>×</button><img src={l.layout} alt={`Layout item ${i + 1}`} className="h-24 rounded border object-contain" /><figcaption>Item {i + 1}</figcaption></figure>)}
+            {orc.linhas.map((l, i) => l.layout && <figure key={l.id} className="relative text-xs"><button type="button" disabled={ro} aria-label={`Excluir layout item ${i + 1}`} className="no-print absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-destructive text-xs font-bold text-destructive-foreground shadow" onClick={() => setLinha(l.id, { layout: undefined })}>×</button><img src={l.layout} alt={`Layout item ${i + 1}`} className="h-24 rounded border object-contain" /><figcaption>Item {i + 1}</figcaption></figure>)}
           </div>
         )}
       </div>
 
       <div className="card-glow no-print mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Criação de arte (R$)"><input aria-label="Valor da criação de arte" className="field" type="number" min={0} step="0.01" value={criacao || ""} onChange={(e) => setOrc({ ...orc, criacao: Math.max(0, +e.target.value) })} /></Field>
+        <Field label="Criação de arte (R$)"><input aria-label="Valor da criação de arte" className="field" disabled={ro} type="number" min={0} step="0.01" value={criacao || ""} onChange={(e) => setOrc({ ...orc, criacao: Math.max(0, +e.target.value) })} /></Field>
         <Field label="Entrega">
-          <select aria-label="Entrega" className="field" value={ent.tipo} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, tipo: e.target.value as typeof ent.tipo } })}>
+          <select aria-label="Entrega" className="field" disabled={ro} value={ent.tipo} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, tipo: e.target.value as typeof ent.tipo } })}>
             <option value="">Selecione...</option>{TIPOS_ENTREGA.map((t) => <option key={t}>{t}</option>)}
           </select>
         </Field>
-        <Field label={instalacao ? "Valor da instalação (R$)" : "Valor da entrega (R$)"}><input aria-label={instalacao ? "Valor da instalação" : "Valor da entrega"} className="field" type="number" min={0} step="0.01" value={ent.valor || ""} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, valor: Math.max(0, +e.target.value) } })} /></Field>
+        <Field label={instalacao ? "Valor da instalação (R$)" : "Valor da entrega (R$)"}><input aria-label={instalacao ? "Valor da instalação" : "Valor da entrega"} className="field" disabled={ro} type="number" min={0} step="0.01" value={ent.valor || ""} onChange={(e) => setOrc({ ...orc, entrega: { ...ent, valor: Math.max(0, +e.target.value) } })} /></Field>
         <Field label="Forma de pagamento">
-          <select className="field" value={pag.forma} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, forma: e.target.value as typeof pag.forma } })}>
+          <select aria-label="Forma de pagamento" className="field" disabled={ro} value={pag.forma} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, forma: e.target.value as typeof pag.forma } })}>
             <option value="">Selecione...</option>{FORMAS_PAGAMENTO.map((t) => <option key={t}>{t}</option>)}
           </select>
         </Field>
-        {pag.forma === "Boleto parcelado" && <Field label="Nº de parcelas"><input className="field" type="number" min={2} max={24} value={pag.parcelas ?? 2} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, parcelas: +e.target.value } })} /></Field>}
-        <Field label="Valor de entrada (R$)"><input aria-label="Valor de entrada" className="field" type="number" min={0} step="0.01" value={pag.entrada || ""} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, entrada: Math.max(0, +e.target.value) } })} /></Field>
+        {pag.forma === "Boleto parcelado" && <Field label="Nº de parcelas"><input aria-label="Nº de parcelas" className="field" disabled={ro} type="number" min={2} max={24} value={pag.parcelas ?? 2} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, parcelas: +e.target.value } })} /></Field>}
+        <Field label="Valor de entrada (R$)"><input aria-label="Valor de entrada" className="field" disabled={ro} type="number" min={0} step="0.01" value={pag.entrada || ""} onChange={(e) => setOrc({ ...orc, pagamento: { ...pag, entrada: Math.max(0, +e.target.value) } })} /></Field>
         <div className="flex flex-col items-end justify-end gap-1 sm:col-span-2 lg:col-span-4">
           {(ent.valor > 0 || criacao > 0) && <span className="text-sm text-muted-foreground">Itens {brl(itens)}{ent.valor > 0 && ` + ${instalacao ? "instalação" : "entrega"} ${brl(ent.valor)}`}{criacao > 0 && ` + criação de arte ${brl(criacao)}`}</span>}
           <span className="text-sm">Total: <strong className="font-display text-2xl text-primary">{brl(total)}</strong></span>
@@ -340,7 +354,7 @@ function SubtotalInput({ value, disabled, onChange }: { value: number; disabled:
     }} />;
 }
 
-function Acabs({ opts, value, onChange, label, vazio }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void; label: string; vazio: string }) {
+function Acabs({ opts, value, onChange, label, vazio, disabled }: { opts: { id: string; nome: string }[]; value: string[]; onChange: (v: string[]) => void; label: string; vazio: string; disabled?: boolean }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -349,7 +363,7 @@ function Acabs({ opts, value, onChange, label, vazio }: { opts: { id: string; no
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-      <Button type="button" variant="outline" aria-label={label} className="field h-auto min-h-[38px] justify-start whitespace-normal text-left font-normal">
+      <Button type="button" variant="outline" disabled={disabled} aria-label={label} className="field h-auto min-h-[38px] justify-start whitespace-normal text-left font-normal">
         <span className="min-w-0 break-words">{sel.length === 0 ? <span className="text-muted-foreground">—</span> : sel.length === 1 ? sel[0]?.nome : sel.map((s, i) => <span className="block" key={s.id}>{i + 1}- {s.nome}</span>)}</span>
       </Button>
       </PopoverTrigger>
@@ -369,11 +383,11 @@ function Acabs({ opts, value, onChange, label, vazio }: { opts: { id: string; no
   );
 }
 
-function LayoutBtn({ value, onChange }: { value?: string | undefined; onChange: (v: string) => void }) {
+function LayoutBtn({ value, onChange, disabled }: { value?: string | undefined; onChange: (v: string) => void; disabled?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <>
-      <button className={`btn px-2 ${value ? "text-primary" : "btn-ghost"}`} aria-label="Adicionar layout" onClick={() => ref.current?.click()}><ImagePlus size={18} /></button>
+      <button className={`btn px-2 ${value ? "text-primary" : "btn-ghost"}`} aria-label="Adicionar layout" disabled={disabled} onClick={() => ref.current?.click()}><ImagePlus size={18} /></button>
       <input ref={ref} type="file" accept="image/*" hidden onChange={(e) => {
         const f = e.target.files?.[0]; if (!f) return;
         e.target.value = "";

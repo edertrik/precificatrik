@@ -81,7 +81,7 @@ function Pedidos() {
             {lista.map((o) => (
               <tr key={o.id}>
                 <td><Link to="/orcamentos/$id" params={{ id: o.id }} className="font-semibold text-primary">#{o.numero}</Link></td>
-                <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}</td>
+                <td>{nome(o.clienteId)}</td><td>{dataBR(o.data)}{o.alteracoes?.length ? <div className="text-xs text-muted-foreground">Alterado em {new Date(o.alteracoes[o.alteracoes.length - 1] ?? "").toLocaleDateString("pt-BR")}</div> : null}</td>
                 <td><EtapasPedido o={o} /></td><td>{o.pago ? <Badge tone="success">Pago {dataBR(o.dataPagamento)}</Badge> : <Badge tone={o.cobradoEm ? "danger" : "warning"}>{o.cobradoEm ? "Cobrado · A receber" : o.pagamento?.entrada ? `Pago ${brl(o.pagamento.entrada)}` : "A receber"}</Badge>}{!!o.descontoRecebimento && <div className="mt-1 text-xs text-muted-foreground">Desconto {brl(o.descontoRecebimento)}</div>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}{!o.pago && <div className="text-xs font-normal text-muted-foreground">Saldo {brl(saldoOrc(db, o))}</div>}</td>
                 <td className="text-right">{!o.pago && <div className="flex flex-col items-end gap-1">

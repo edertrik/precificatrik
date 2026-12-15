@@ -46,7 +46,7 @@ use the editor.
 - Fixed-expense totals are derived in the local store when automatic costing is enabled, independently of bill installments and payment status; pricing allocates this total as a revenue percentage using the monthly sales forecast, preserving legacy manual costing until enabled.
 - Monthly profit figures are derived (custosDoMes) from approved quotes, Financeiro bills and configured taxes, never typed; why: one source of truth, no duplicate entry screen.
 - Quote profitability (src/lib/rentabilidade.ts) is screen-only and never changes prices or the PDF; sale-based margin is an opt-in empresa flag so existing prices stay unchanged.
-- Approved quote lines store an immutable cost/price snapshot (LinhaOrc.congelado); changes go through a new revision copy; why: catalog cost updates must never reprice approved quotes.
+- Approved quotes are read-only (congelado); Editar uses salvarAlteracaoPedido (untouched lines keep snapshot, logs alteracoes); why: catalog changes never reprice.
 - Internal PDF/WhatsApp (real price + real margin) are separate from the customer PDF/WhatsApp; why: margin must never reach the customer.
 - "Terceiro" lines: material-only cost, no internal finishing/labour/fixed/Simples; regraTerceiro price because delivered ready.
 - Process price is the sole direct process cost; stored stage times and hourly rates never enter custoLinha; why: avoid charging labour twice.

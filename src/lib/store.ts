@@ -124,6 +124,8 @@ export type Orcamento = {
   /** Última abertura da cobrança no WhatsApp; não confirma pagamento. */
   cobradoEm?: string;
   decisao?: { status: "aprovado" | "recusado"; em: string; nome: string; comentario?: string | undefined };
+  /** Datas (ISO) em que o pedido aprovado foi alterado pelo botão Editar; a data original não muda. */
+  alteracoes?: string[];
 };
 export const FORMAS_PAGAMENTO = ["Dinheiro", "Pix", "Cartão de crédito", "Cartão de débito", "Depósito", "Permuta", "Cheque", "Boleto à vista", "Boleto parcelado"] as const;
 export type FormaPagamento = (typeof FORMAS_PAGAMENTO)[number];
@@ -648,6 +650,34 @@ export async function buscarCNPJ(cnpj: string) {
 /** Grava custo e preço atuais em cada linha ainda não congelada. */
 export function congelarOrcamento(db: DB, o: Orcamento): Orcamento {
   return { ...o, linhas: o.linhas.map((l) => l.congelado ? l : { ...l, congelado: { custo: custoLinha(db, l), preco: precoUnit(db, l, o.pagamento?.forma), subtotal: subtotal(db, l, o.pagamento?.forma) } }) };
+}
+
+/** Destrava uma linha aprovada mantendo o mesmo subtotal como preço digitado. */
+function liberarLinha(db: DB, l: LinhaOrc): LinhaOrc {
+  if (!l.congelado) return l;
+  const { congelado, ...livre } = l;
+  const valor = congelado.subtotal ?? round2(congelado.preco * (l.quant || 0));
+  return ajustarSubtotal(db, livre, valor);
+}
+
+/** Abre um pedido aprovado para edição sem mudar nenhum valor aprovado. */
+export function liberarEdicaoPedido(db: DB, o: Orcamento): Orcamento {
+  return { ...o, linhas: o.linhas.map((l) => liberarLinha(db, l)) };
+}
+
+const semLayout = ({ layout: _l, ...l }: LinhaOrc) => JSON.stringify(l);
+/** Salva a edição de um pedido aprovado: linhas não mexidas mantêm o valor e o custo aprovados, as alteradas são congeladas de novo e a data da alteração é registrada. Sem mudanças, devolve o original. */
+export function salvarAlteracaoPedido(db: DB, original: Orcamento, editado: Orcamento, em: string): Orcamento {
+  const aberto = liberarEdicaoPedido(db, original);
+  const linhas = editado.linhas.map((l) => {
+    const antes = original.linhas.find((x) => x.id === l.id);
+    const livre = aberto.linhas.find((x) => x.id === l.id);
+    return antes && livre && semLayout(livre) === semLayout(l) ? { ...antes, layout: l.layout } : l;
+  });
+  const { alteracoes: _a, ...resto } = { ...editado, status: "aprovado" as const, linhas };
+  const { alteracoes: _b, ...base } = original;
+  if (JSON.stringify(resto) === JSON.stringify(base)) return original;
+  return congelarOrcamento(db, { ...resto, alteracoes: [...(original.alteracoes ?? []), em] });
 }
 
 /** Refaz só o custo guardado de um pedido aprovado com os cadastros atuais; preço e subtotal aprovados não mudam. */

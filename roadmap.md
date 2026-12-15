@@ -172,3 +172,8 @@
 - [x] Criar página com os produtos ativos de comunicação visual, sem custos, margens ou preços de mercado.
 - [x] Gerar PDF com identidade e contatos da empresa, sem prometer prazos ou serviços não confirmados.
 - [x] Testar seleção dos produtos, geração do PDF e uso no computador e no celular.
+
+## Editar pedido aprovado
+- [x] Travar pedidos aprovados (novos e já existentes) e mostrar o botão Editar.
+- [x] Ao salvar a edição, manter a data original e registrar "Alterado em" com a data do dia; itens não mexidos mantêm valor e custo aprovados.
+- [x] Testar regra e tela.
