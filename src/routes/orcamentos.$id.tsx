@@ -91,7 +91,6 @@ function Editor() {
   const salvar = (status = orc.status) => {
     if (!orc.clienteId) { toast.error("Selecione o cliente"); return false; }
     const o = edicao ? salvarAlteracaoPedido(db, edicao, orc, new Date().toISOString()) : status === "aprovado" ? congelarOrcamento(db, { ...orc, status }) : { ...orc, status };
-    if (edicao) { setEdicao(null); if (o === edicao) toast.info("Nenhuma alteração feita no pedido"); else toast.success("Alteração salva com a data de hoje"); }
     const gravar = () => update((d) => ({ ...d, orcamentos: d.orcamentos.some((x) => x.id === o.id) ? d.orcamentos.map((x) => (x.id === o.id ? o : x)) : [...d.orcamentos, o] }));
     try {
       gravar();
@@ -99,11 +98,12 @@ function Editor() {
       setOrc(o);
       toast.loading("Liberando espaço: diminuindo imagens antigas…", { id: "espaco" });
       void compactarLayouts().then(() => {
-        try { gravar(); toast.success("Orçamento salvo", { id: "espaco" }); }
+        try { gravar(); setEdicao(null); toast.success("Orçamento salvo", { id: "espaco" }); }
         catch { toast.error("Sem espaço para salvar. Exclua (×) algumas imagens de layout de orçamentos antigos e tente de novo.", { id: "espaco", duration: 10000 }); }
       });
       return false;
     }
+    if (edicao) { setEdicao(null); if (o === edicao) toast.info("Nenhuma alteração feita no pedido"); else toast.success("Alteração salva com a data de hoje"); }
     setOrc(o);
     if (id === "novo") nav({ to: "/orcamentos/$id", params: { id: o.id }, replace: true });
     return true;
@@ -242,7 +242,7 @@ function Editor() {
             {cliente.endereco && <p className="text-muted-foreground">{cliente.endereco}</p>}
           </div>}
         </Field>
-        <Field label="Data"><input type="date" className="field" disabled={ro} value={orc.data} onChange={(e) => setOrc({ ...orc, data: e.target.value })} /></Field>
+        <Field label="Data"><input type="date" className="field" disabled={orc.status === "aprovado"} value={orc.data} onChange={(e) => setOrc({ ...orc, data: e.target.value })} /></Field>
       </div>
 
       <div className="card-glow no-print overflow-x-auto p-4">
