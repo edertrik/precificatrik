@@ -88,8 +88,8 @@ function Editor() {
 
   const ro = orc.status === "aprovado" && !edicao;
   const ultimaAlteracao = orc.alteracoes?.at(-1);
-  const salvar = (status = orc.status) => {
-    if (!orc.clienteId) { toast.error("Selecione o cliente"); return false; }
+  const salvar = (status = orc.status): Orcamento | null => {
+    if (!orc.clienteId) { toast.error("Selecione o cliente"); return null; }
     const o = edicao ? salvarAlteracaoPedido(db, edicao, orc, new Date().toISOString()) : status === "aprovado" ? congelarOrcamento(db, { ...orc, status }) : { ...orc, status };
     const gravar = () => update((d) => ({ ...d, orcamentos: d.orcamentos.some((x) => x.id === o.id) ? d.orcamentos.map((x) => (x.id === o.id ? o : x)) : [...d.orcamentos, o] }));
     try {
@@ -101,28 +101,33 @@ function Editor() {
         try { gravar(); setEdicao(null); toast.success("Orçamento salvo", { id: "espaco" }); }
         catch { toast.error("Sem espaço para salvar. Exclua (×) algumas imagens de layout de orçamentos antigos e tente de novo.", { id: "espaco", duration: 10000 }); }
       });
-      return false;
+      return null;
     }
     if (edicao) { setEdicao(null); if (o === edicao) toast.info("Nenhuma alteração feita no pedido"); else toast.success("Alteração salva com a data de hoje"); }
     setOrc(o);
     if (id === "novo") nav({ to: "/orcamentos/$id", params: { id: o.id }, replace: true });
-    return true;
+    return o;
   };
 
 
   const linkCliente = async () => {
-    if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
+    const salvo = salvar(orc.status === "rascunho" ? "enviado" : orc.status);
+    if (!salvo) return;
+    const total = totalOrc(db, salvo), saldo = saldoOrc(db, salvo);
+    const pag = salvo.pagamento ?? { forma: "" as const, entrada: 0 };
+    const ent = salvo.entrega ?? { tipo: "" as const, valor: 0 };
+    const criacao = salvo.criacao ?? 0;
     const e = companyDetails(db.empresa);
     const snapshot = {
-      numero: orc.numero, data: dataBR(orc.data), cliente: cliente?.nome ?? "", descricao: orc.descricao ?? "", total: Math.round(total * 100) / 100,
+      numero: salvo.numero, data: dataBR(salvo.data), cliente: cliente?.nome ?? "", descricao: salvo.descricao ?? "", total: Math.round(total * 100) / 100,
       extras: [criacao > 0 && `Criação de arte: ${brl(criacao)}`, ent.tipo && `Entrega: ${ent.tipo}${ent.valor ? ` — ${brl(ent.valor)}` : ""}`, pag.forma && `Pagamento: ${pag.forma}${pag.forma === "Boleto parcelado" && pag.parcelas ? ` em ${pag.parcelas}x` : ""}`, pag.entrada ? `Entrada: ${brl(pag.entrada)} · Saldo a pagar: ${brl(saldo)}` : ""].filter(Boolean) as string[],
       empresa: { nome: e.nome, logo: e.logo, linhas: [e.nomeFantasia, ...e.registros, e.endereco, e.contatos].filter(Boolean) },
-      linhas: orc.linhas.map((l) => ({ quant: l.quant, unitario: precoUnit(db, l, pag.forma), subtotal: subtotal(db, l, pag.forma), dimensoes: `${l.altura} × ${l.largura} m`,
+      linhas: salvo.linhas.map((l) => ({ quant: l.quant, unitario: precoUnit(db, l, pag.forma), subtotal: subtotal(db, l, pag.forma), dimensoes: `${l.altura} × ${l.largura} m`,
         descricao: [nomeDe(db.produtos, l.produtoId), materiaisLinha(l).map((m) => nomeDe(db.materiais, m)).join(" + "), nomeDe(db.processos, l.processoId), ...l.acabamentoIds.map((a) => nomeDe(db.acabamentos, a))].filter(Boolean).join(" · ") })),
     };
     try {
-      const r = await compartilhar({ data: { token: orc.linkToken, chave: orc.linkChave, snapshot } });
-      const o = { ...orc, status: orc.status === "rascunho" ? ("enviado" as const) : orc.status, linkToken: r.token, linkChave: r.chave };
+      const r = await compartilhar({ data: { token: salvo.linkToken, chave: salvo.linkChave, snapshot } });
+      const o = { ...salvo, linkToken: r.token, linkChave: r.chave };
       update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.id === o.id ? o : x)) }));
       setOrc(o);
       const url = `${window.location.origin}/aprovar/${r.token}`;
@@ -132,16 +137,22 @@ function Editor() {
   };
 
   const whatsapp = () => {
-    if (!salvar(orc.status === "rascunho" ? "enviado" : orc.status)) return;
-    const txt = `*${db.empresa.nome}* - Orçamento #${orc.numero}\n` + orc.linhas.map((l, i) =>
+    const salvo = salvar(orc.status === "rascunho" ? "enviado" : orc.status);
+    if (!salvo) return;
+    const total = totalOrc(db, salvo), saldo = saldoOrc(db, salvo);
+    const pag = salvo.pagamento ?? { forma: "" as const, entrada: 0 };
+    const ent = salvo.entrega ?? { tipo: "" as const, valor: 0 };
+    const criacao = salvo.criacao ?? 0;
+    const txt = `*${db.empresa.nome}* - Orçamento #${salvo.numero}\n` + salvo.linhas.map((l, i) =>
       `${i + 1}. ${l.quant}x ${nomeDe(db.produtos, l.produtoId)} ${materiaisLinha(l).map((m) => nomeDe(db.materiais, m)).join(" + ")} ${l.altura}x${l.largura}m - ${brl(subtotal(db, l, pag.forma))}`).join("\n") + (criacao > 0 ? `\nCriação de arte: ${brl(criacao)}` : "") + (ent.tipo ? `\nEntrega: ${ent.tipo}${ent.valor ? " - " + brl(ent.valor) : ""}` : "") + (pag.forma ? `\nPagamento: ${pag.forma}` : "") + `\n*Total: ${brl(total)}*` + (pag.entrada ? `\nEntrada: ${brl(pag.entrada)}\n*Saldo: ${brl(saldo)}*` : "");
     const tel = (cliente?.telefone ?? "").replace(/\D/g, "");
     window.open(`https://wa.me/${tel ? "55" + tel : ""}?text=${encodeURIComponent(txt)}`, "_blank");
   };
 
   const avisarPronto = () => {
-    if (!salvar()) return;
-    const o = { ...orc, avisadoEm: new Date().toISOString() };
+    const salvo = salvar();
+    if (!salvo) return;
+    const o = { ...salvo, avisadoEm: new Date().toISOString() };
     update((d) => ({ ...d, orcamentos: d.orcamentos.map((x) => (x.id === o.id ? { ...x, avisadoEm: o.avisadoEm } : x)) }));
     setOrc(o);
     const canal = enviarAvisoPronto(db, o);
@@ -150,9 +161,10 @@ function Editor() {
   };
 
   const baixarPdf = async () => {
-    if (!salvar()) return;
+    const salvo = salvar();
+    if (!salvo) return;
     try {
-      await baixarPdfOrcamento(db, orc);
+      await baixarPdfOrcamento(db, salvo);
     } catch {
       toast.error("Não foi possível gerar o PDF");
     }

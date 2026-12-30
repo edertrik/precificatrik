@@ -177,3 +177,7 @@
 - [x] Travar pedidos aprovados (novos e já existentes) e mostrar o botão Editar.
 - [x] Ao salvar a edição, manter a data original e registrar "Alterado em" com a data do dia; itens não mexidos mantêm valor e custo aprovados.
 - [x] Testar regra e tela.
+
+## Alerta de edição aprovada — Project monitoring
+- [x] Preservar o resultado salvo nos botões Link de aprovação e Avisar cliente e conferir os demais botões de saída.
+- [x] Testar data de alteração e custos congelados; resolver o alerta confirmado.
