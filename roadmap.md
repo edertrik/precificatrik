@@ -181,3 +181,7 @@
 ## Alerta de edição aprovada — Project monitoring
 - [x] Preservar o resultado salvo nos botões Link de aprovação e Avisar cliente e conferir os demais botões de saída.
 - [x] Testar data de alteração e custos congelados; resolver o alerta confirmado.
+
+## Segurança dos alertas selecionados
+- [x] Revogar compartilhamento autorizado antes da exclusão local, sem excluir se a revogação falhar.
+- [x] Testar revogação, ausência de chave e falhas; atualizar somente os dois alertas selecionados.

@@ -1,5 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
+import { revogarOrcamento } from "@/lib/orcamento-online.functions";
 import { Plus, Trash2 } from "lucide-react";
 import { Badge, PageHeader, Search, match } from "@/components/kit";
 import { Th, useOrdem } from "@/components/ordenar";
@@ -36,6 +39,21 @@ function Lista() {
   const db = useDB();
   const [q, setQ] = useState("");
   const [st, setSt] = useState("todos");
+  const revogar = useServerFn(revogarOrcamento);
+  const [excluindo, setExcluindo] = useState<string | null>(null);
+  const excluir = async (o: (typeof db.orcamentos)[number]) => {
+    if (excluindo || !confirm(o.linkToken ? "Excluir orçamento e desativar o link enviado ao cliente?" : "Excluir orçamento?")) return;
+    setExcluindo(o.id);
+    try {
+      if (o.linkToken) {
+        if (!o.linkChave) { toast.error("Este orçamento antigo não tem a chave necessária para desativar o link. Ele não foi excluído."); return; }
+        await revogar({ data: { token: o.linkToken, chave: o.linkChave } });
+      }
+      update((d) => ({ ...d, orcamentos: d.orcamentos.filter((x) => x.id !== o.id) }));
+      toast.success("Orçamento excluído");
+    } catch { toast.error("Não foi possível excluir o orçamento com segurança. Tente novamente."); }
+    finally { setExcluindo(null); }
+  };
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "—";
   const ord = useOrdem<"numero" | "cliente" | "data" | "status" | "pagamento" | "total">("numero");
   const pagto = (o: (typeof db.orcamentos)[number]) =>
@@ -66,7 +84,7 @@ function Lista() {
                 <td><EtapasPedido o={o} /></td>
                 <td>{pagto(o) ? <Badge tone={pagto(o) === "Pago" ? "success" : pagto(o) === "Boleto" ? "primary" : "warning"}>{pagto(o) === "Pago" && o.dataPagamento ? `Pago ${dataBR(o.dataPagamento)}` : pagto(o)}</Badge> : <span className="text-muted-foreground">—</span>}</td>
                 <td className="text-right font-semibold">{brl(totalOrc(db, o))}</td>
-                <td className="text-right"><button className="btn btn-danger px-2" aria-label="Excluir" onClick={() => confirm("Excluir orçamento?") && update((d) => ({ ...d, orcamentos: d.orcamentos.filter((x) => x.id !== o.id) }))}><Trash2 size={14} /></button></td>
+                <td className="text-right"><button className="btn btn-danger px-2" aria-label="Excluir" disabled={excluindo !== null} onClick={() => void excluir(o)}><Trash2 size={14} /></button></td>
               </tr>
             ))}
             {!lista.length && <tr><td colSpan={7} className="text-center text-muted-foreground">Nenhum orçamento.</td></tr>}

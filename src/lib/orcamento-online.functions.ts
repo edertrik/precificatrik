@@ -62,6 +62,22 @@ export const compartilharOrcamento = createServerFn({ method: "POST" })
     return { token, chave };
   });
 
+/** Revoga o link só com a chave secreta de quem o publicou, nunca só com o token do cliente. */
+export const revogarOrcamento = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ token: tokenSchema, chave: tokenSchema }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ex, error: leitura } = await supabaseAdmin.from("quote_shares").select("edit_key_hash").eq("token", data.token).maybeSingle();
+    if (leitura) throw new Error("Não foi possível desativar o link. Tente novamente.");
+    // Já revogado: permite tentar de novo após falha no salvamento local.
+    if (!ex) return { ok: true as const };
+    const hash = await hashChave(data.chave);
+    if (!ex.edit_key_hash || ex.edit_key_hash !== hash) throw new Error("Não foi possível autorizar a desativação do link.");
+    const { error } = await supabaseAdmin.from("quote_shares").delete().eq("token", data.token).eq("edit_key_hash", hash);
+    if (error) throw new Error("Não foi possível desativar o link. Tente novamente.");
+    return { ok: true as const };
+  });
+
 export const verOrcamento = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => z.object({ token: tokenSchema }).parse(d))
   .handler(async ({ data }) => {
