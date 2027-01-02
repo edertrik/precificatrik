@@ -30,9 +30,9 @@ export function EvolucaoFinanceira({ dados }: { dados: PontoEvolucao[] }) {
 }
 
 
-export function TicketMedioMensal({ dados }: { dados: PontoTicketMedio[] }) {
+export function TicketMedioMensal({ dados, personalizado = false }: { dados: PontoTicketMedio[]; personalizado?: boolean }) {
   return (
-    <div className="h-72 w-full min-w-[680px]" role="img" aria-label="Gráfico do ticket médio de janeiro a dezembro">
+    <div className="h-72 w-full min-w-[680px]" role="img" aria-label={personalizado ? "Gráfico do ticket médio no período selecionado" : "Gráfico do ticket médio de janeiro a dezembro"}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={dados} margin={{ top: 12, right: 8, left: -8, bottom: 0 }}>
           <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />

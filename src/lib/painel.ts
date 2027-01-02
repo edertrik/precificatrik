@@ -5,6 +5,11 @@ export type PeriodoPainel = "dia" | "semana" | "mes" | "trimestre" | "ano";
 // O Painel abre sempre mostrando o dia; o usuário troca para semana/mês quando quiser.
 export const PERIODO_PADRAO: PeriodoPainel = "dia";
 export type IntervaloPainel = { inicio: string; fim: string };
+export function validarIntervaloPainel(inicio: string, fim: string): IntervaloPainel {
+  if (!dataValida(inicio) || !dataValida(fim)) throw new Error("Informe as datas inicial e final.");
+  if (inicio > fim) throw new Error("A data final deve ser igual ou posterior à data inicial.");
+  return { inicio, fim };
+}
 export type PontoEvolucao = IntervaloPainel & {
   rotulo: string;
   faturamento: number;
@@ -93,8 +98,9 @@ function mesesDoIntervalo(intervalo: IntervaloPainel): string[] {
   const meses: string[] = [];
   let mes = intervalo.inicio.slice(0, 7);
   const fim = intervalo.fim.slice(0, 7);
-  while (mes <= fim && meses.length < 24) {
+  while (mes <= fim) {
     meses.push(mes);
+    if (mes === fim) break;
     mes = somarMeses(`${mes}-01`, 1).slice(0, 7);
   }
   return meses;
@@ -120,8 +126,8 @@ export function pagamentosNoPeriodo(contas: ContaPagar[], intervalo: IntervaloPa
   })).sort((a, b) => (a.parcela.dataPagamento || a.parcela.vencimento).localeCompare(b.parcela.dataPagamento || b.parcela.vencimento));
 }
 
-export function resumoPainel(db: DB, periodo: PeriodoPainel, referencia: string) {
-  const intervalo = intervaloPainel(periodo, referencia);
+export function resumoPainel(db: DB, periodo: PeriodoPainel, referencia: string, personalizado?: IntervaloPainel) {
+  const intervalo = personalizado ? validarIntervaloPainel(personalizado.inicio, personalizado.fim) : intervaloPainel(periodo, referencia);
   const criadosLista = db.orcamentos.filter((o) => noIntervalo(o.data, intervalo));
   const aprovadosLista = criadosLista.filter((o) => o.status === "aprovado");
   const recebimentosLista = recebimentosNoPeriodo(db, intervalo.inicio, intervalo.fim);
@@ -198,9 +204,17 @@ function intervalosEvolucao(periodo: PeriodoPainel, intervalo: IntervaloPainel):
 }
 
 /** Faturamento usa a data do pedido; recebimentos e pagamentos usam a data da baixa. */
-export function evolucaoPainel(db: DB, periodo: PeriodoPainel, referencia: string): PontoEvolucao[] {
-  const intervalo = intervaloPainel(periodo, referencia);
-  return intervalosEvolucao(periodo, intervalo).map((ponto) => {
+export function evolucaoPainel(db: DB, periodo: PeriodoPainel, referencia: string, personalizado?: IntervaloPainel): PontoEvolucao[] {
+  const intervalo = personalizado ? validarIntervaloPainel(personalizado.inicio, personalizado.fim) : intervaloPainel(periodo, referencia);
+  const dias = Math.round((dataUTC(intervalo.fim).getTime() - dataUTC(intervalo.inicio).getTime()) / DIA) + 1;
+  const pontos = personalizado && dias <= 31
+    ? Array.from({ length: dias }, (_, indice) => {
+      const data = somarDias(intervalo.inicio, indice);
+      return { inicio: data, fim: data, rotulo: `${data.slice(8, 10)}/${data.slice(5, 7)}` };
+    })
+    : intervalosEvolucao(personalizado ? "trimestre" : periodo, intervalo);
+  return pontos.map((original) => {
+    const ponto = { ...original, inicio: original.inicio < intervalo.inicio ? intervalo.inicio : original.inicio, fim: original.fim > intervalo.fim ? intervalo.fim : original.fim };
     const faturamento = db.orcamentos.filter((o) => o.status === "aprovado" && noIntervalo(o.data, ponto));
     const recebimentos = recebimentosNoPeriodo(db, ponto.inicio, ponto.fim);
     const pagamentos = pagamentosNoPeriodo(db.contas, ponto);
@@ -214,17 +228,17 @@ export function evolucaoPainel(db: DB, periodo: PeriodoPainel, referencia: strin
 }
 
 /** Ticket médio pela data do pedido: faturamento aprovado dividido pelos pedidos aprovados. */
-export function ticketMedioAnual(db: DB, referencia: string) {
-  const intervalo = intervaloPainel("ano", referencia);
+export function ticketMedioAnual(db: DB, referencia: string, personalizado?: IntervaloPainel) {
+  const intervalo = personalizado ? validarIntervaloPainel(personalizado.inicio, personalizado.fim) : intervaloPainel("ano", referencia);
   const meses = mesesDoIntervalo(intervalo).map<PontoTicketMedio>((mes) => {
-    const aprovados = db.orcamentos.filter((o) => o.status === "aprovado" && o.data.startsWith(mes));
+    const aprovados = db.orcamentos.filter((o) => o.status === "aprovado" && o.data.startsWith(mes) && noIntervalo(o.data, intervalo));
     const faturamento = soma(aprovados.map((o) => totalOrc(db, o)));
     const pedidos = aprovados.length;
     const info = MESES_TICKET[Number(mes.slice(5, 7)) - 1];
     return {
       mes,
-      rotulo: info?.rotulo ?? mes,
-      nome: info?.nome ?? mes,
+      rotulo: `${info?.rotulo ?? mes}${intervalo.inicio.slice(0, 4) !== intervalo.fim.slice(0, 4) ? `/${mes.slice(2, 4)}` : ""}`,
+      nome: `${info?.nome ?? mes}${intervalo.inicio.slice(0, 4) !== intervalo.fim.slice(0, 4) ? ` de ${mes.slice(0, 4)}` : ""}`,
       faturamento,
       pedidos,
       ticketMedio: pedidos ? round2(faturamento / pedidos) : 0,

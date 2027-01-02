@@ -9,11 +9,14 @@ import { PageHeader, Badge } from "@/components/kit";
 import { SaudeFinanceira } from "@/components/saude-financeira";
 import { DiagnosticoMarkup } from "@/components/diagnostico-markup";
 import { EvolucaoFinanceira, TicketMedioMensal } from "@/components/painel-graficos";
-import { alertasPainel, deslocarReferencia, evolucaoPainel, PERIODO_PADRAO, resumoPainel, ticketMedioAnual, type AlertaPainel, type PeriodoPainel } from "@/lib/painel";
+import { alertasPainel, deslocarReferencia, evolucaoPainel, PERIODO_PADRAO, resumoPainel, ticketMedioAnual, validarIntervaloPainel, intervaloPainel, type AlertaPainel, type PeriodoPainel } from "@/lib/painel";
+import { z } from "zod";
+import { dataValida } from "@/lib/financeiro";
 import { brl, dataBR, saldoOrc, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
   staticData: { sitemap: true },
+  validateSearch: z.object({ periodo: z.string().optional(), referencia: z.string().optional(), inicio: z.string().optional(), fim: z.string().optional() }),
   head: () => ({
     meta: [
       { title: "Painel gerencial — Gestão Gráfica" },
@@ -104,18 +107,41 @@ function AlertaItem({ alerta }: { alerta: AlertaPainel }) {
 
 function Painel() {
   const db = useDB();
-  const [periodo, setPeriodo] = useState<PeriodoPainel>(PERIODO_PADRAO);
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const personalizado = search.periodo === "personalizado";
+  const periodo = PERIODOS.find((p) => p.id === search.periodo)?.id ?? PERIODO_PADRAO;
   // Same fixed date as the server snapshot until hydrated: server clocks differ and broke hydration.
   const [hoje, setHoje] = useState("2026-01-01");
-  const [referencia, setReferencia] = useState("2026-01-01");
-  useEffect(() => { const d = new Date().toISOString().slice(0, 10); setHoje(d); setReferencia(d); }, []);
+  useEffect(() => { setHoje(new Date().toISOString().slice(0, 10)); }, []);
+  const referencia = search.referencia && dataValida(search.referencia) ? search.referencia : hoje;
+  const setReferencia = (data: string) => { void navigate({ to: ".", search: (prev) => ({ ...prev, referencia: data }), replace: true }); };
+  const [inicioDigitado, setInicioDigitado] = useState("");
+  const [fimDigitado, setFimDigitado] = useState("");
+  const [erroPeriodo, setErroPeriodo] = useState("");
+  const intervaloPadrao = intervaloPainel(periodo, referencia);
+  const inicio = search.inicio && dataValida(search.inicio) ? search.inicio : intervaloPadrao.inicio;
+  const fim = search.fim && dataValida(search.fim) ? search.fim : intervaloPadrao.fim;
+  const intervaloCustom = personalizado && inicio <= fim ? { inicio, fim } : undefined;
+  useEffect(() => { setInicioDigitado(inicio); setFimDigitado(fim); setErroPeriodo(""); }, [inicio, fim]);
+  const setPeriodo = (valor: PeriodoPainel | "personalizado") => {
+    setErroPeriodo("");
+    void navigate({ to: ".", search: { periodo: valor, referencia, ...(valor === "personalizado" ? { inicio: intervaloPadrao.inicio, fim: intervaloPadrao.fim } : {}) }, replace: true });
+  };
+  const aplicarPeriodo = () => {
+    try {
+      const intervalo = validarIntervaloPainel(inicioDigitado, fimDigitado);
+      setErroPeriodo("");
+      void navigate({ to: ".", search: { periodo: "personalizado", referencia: intervalo.inicio, ...intervalo }, replace: true });
+    } catch (erro) { setErroPeriodo(erro instanceof Error ? erro.message : "Confira as datas."); }
+  };
   const [filtroAlerta, setFiltroAlerta] = useState<"todos" | "pagar" | "receber">("todos");
-  const resumo = resumoPainel(db, periodo, referencia);
-  const evolucao = evolucaoPainel(db, periodo, referencia);
-  const ticket = ticketMedioAnual(db, referencia);
+  const resumo = resumoPainel(db, periodo, referencia, intervaloCustom);
+  const evolucao = evolucaoPainel(db, periodo, referencia, intervaloCustom);
+  const ticket = ticketMedioAnual(db, referencia, intervaloCustom);
   const mesReferencia = ticket.meses[Number(referencia.slice(5, 7)) - 1];
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "Cliente não identificado";
-  const alertas = alertasPainel(db, hoje, nome);
+  const alertas = alertasPainel(db, hoje, nome).filter((a) => !intervaloCustom || (a.data >= intervaloCustom.inicio && a.data <= intervaloCustom.fim));
   const alertasFiltrados = alertas.filter((a) => filtroAlerta === "todos" || a.tipo === filtroAlerta);
   const intervaloTexto = resumo.intervalo.inicio === resumo.intervalo.fim
     ? dataBR(resumo.intervalo.inicio)
@@ -133,13 +159,14 @@ function Painel() {
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label="Período de análise">
             {PERIODOS.map((p) => (
-              <button key={p.id} type="button" aria-pressed={periodo === p.id} onClick={() => setPeriodo(p.id)}
-                className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition ${periodo === p.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
+              <button key={p.id} type="button" aria-pressed={!personalizado && periodo === p.id} onClick={() => setPeriodo(p.id)}
+                className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition ${!personalizado && periodo === p.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
                 {p.label}
               </button>
             ))}
+            <button type="button" aria-pressed={personalizado} onClick={() => setPeriodo("personalizado")} className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition ${personalizado ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Personalizado</button>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {!personalizado && <div className="flex flex-wrap items-center gap-2">
             <button className="btn btn-ghost px-2.5" aria-label="Período anterior" title="Período anterior" onClick={() => setReferencia(deslocarReferencia(referencia, periodo, -1))}><ChevronLeft size={17} /></button>
             <label className="relative min-w-0 flex-1 sm:flex-none">
               <CalendarDays size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -147,8 +174,17 @@ function Painel() {
             </label>
             <button className="btn btn-ghost px-2.5" aria-label="Próximo período" title="Próximo período" onClick={() => setReferencia(deslocarReferencia(referencia, periodo, 1))}><ChevronRight size={17} /></button>
             <button className="btn btn-ghost" onClick={() => setReferencia(hoje)}>Hoje</button>
-          </div>
+          </div>}
         </div>
+        {personalizado && <form className="mt-4" onSubmit={(e) => { e.preventDefault(); aplicarPeriodo(); }} noValidate>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+            <label className="min-w-0 text-xs font-semibold">Data inicial<input className="field mt-1 w-full min-w-0" type="date" value={inicioDigitado} onChange={(e) => setInicioDigitado(e.target.value)} aria-describedby={erroPeriodo ? "erro-periodo" : undefined} /></label>
+            <label className="min-w-0 text-xs font-semibold">Data final<input className="field mt-1 w-full min-w-0" type="date" value={fimDigitado} onChange={(e) => setFimDigitado(e.target.value)} aria-describedby={erroPeriodo ? "erro-periodo" : undefined} /></label>
+            <button type="submit" className="btn btn-primary"><CalendarDays size={16} />Aplicar período</button>
+          </div>
+          {erroPeriodo && <p id="erro-periodo" role="alert" className="mt-2 text-sm text-destructive">{erroPeriodo}</p>}
+          <p className="mt-2 text-xs text-muted-foreground">Inclui a data inicial e a data final. Clique em Aplicar período para atualizar a análise.</p>
+        </form>}
         <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">Exibindo <strong className="text-foreground">{intervaloTexto}</strong> · faturamento pela data do pedido e caixa pela data da baixa.</p>
       </section>
 
@@ -178,7 +214,7 @@ function Painel() {
         </div>
 
         <div className="card-glow min-w-0 p-5 md:p-6">
-          <TituloSecao eyebrow="Atenção necessária" title="Central de alertas" sub="Vencidos, próximos 7 dias e recebimentos pendentes.">
+          <TituloSecao eyebrow="Atenção necessária" title="Central de alertas" sub={personalizado ? "Alertas com data dentro do período selecionado." : "Vencidos, próximos 7 dias e recebimentos pendentes."}>
             <span className={`grid size-10 place-items-center rounded-xl ${alertas.length ? "bg-destructive/10 text-destructive" : "bg-success/15 text-success"}`}><BellRing size={19} /></span>
           </TituloSecao>
           <div className="mb-4 flex gap-1 rounded-lg bg-muted p-1" role="group" aria-label="Filtrar alertas">
@@ -195,26 +231,26 @@ function Painel() {
       </section>
 
       <section className="card-glow mt-6 p-5 md:p-6" aria-label="Ticket médio mensal">
-        <TituloSecao eyebrow="Comercial" title={`Ticket médio por mês · ${ticket.ano}`} sub="Faturamento dos pedidos aprovados dividido pela quantidade de pedidos, pela data do pedido.">
+        <TituloSecao eyebrow="Comercial" title={personalizado ? "Ticket médio por mês · período selecionado" : `Ticket médio por mês · ${ticket.ano}`} sub="Faturamento dos pedidos aprovados dividido pela quantidade de pedidos, pela data do pedido.">
           <div className="flex flex-wrap gap-5 text-left sm:text-right">
             <div>
-              <p className="text-xs text-muted-foreground">Ticket médio de {mesReferencia?.nome ?? "mês selecionado"}</p>
-              <p className="font-display text-xl font-bold text-primary">{brl(mesReferencia?.ticketMedio ?? 0)}</p>
-              <p className="text-[11px] text-muted-foreground">{mesReferencia?.pedidos ?? 0} {(mesReferencia?.pedidos ?? 0) === 1 ? "pedido aprovado" : "pedidos aprovados"}</p>
+              <p className="text-xs text-muted-foreground">{personalizado ? "Ticket médio do período" : `Ticket médio de ${mesReferencia?.nome ?? "mês selecionado"}`}</p>
+              <p className="font-display text-xl font-bold text-primary">{brl(personalizado ? ticket.ticketMedio : mesReferencia?.ticketMedio ?? 0)}</p>
+              <p className="text-[11px] text-muted-foreground">{personalizado ? ticket.pedidos : mesReferencia?.pedidos ?? 0} pedidos aprovados</p>
             </div>
-            <div>
+            {!personalizado && <div>
               <p className="text-xs text-muted-foreground">Média geral do ano</p>
               <p className="font-display text-xl font-bold">{brl(ticket.ticketMedio)}</p>
               <p className="text-[11px] text-muted-foreground">{ticket.pedidos} {ticket.pedidos === 1 ? "pedido aprovado" : "pedidos aprovados"}</p>
-            </div>
+            </div>}
           </div>
         </TituloSecao>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-primary" />Ticket médio mensal</span>
-          <span>Janeiro a dezembro de {ticket.ano}</span>
+          <span>{personalizado ? intervaloTexto : `Janeiro a dezembro de ${ticket.ano}`}</span>
         </div>
         <div className="overflow-x-auto">
-          <TicketMedioMensal dados={ticket.meses} />
+          <TicketMedioMensal dados={ticket.meses} personalizado={personalizado} />
         </div>
         <p className="mt-3 text-xs text-muted-foreground">Passe o cursor ou toque em uma barra para ver o faturamento e a quantidade de pedidos do mês.</p>
       </section>
@@ -271,7 +307,7 @@ function Painel() {
         </div>
       </section>
 
-      <div className="mt-8 border-t pt-8"><SaudeFinanceira /></div>
+      <div className="mt-8 border-t pt-8">{personalizado && <p className="mb-4 text-xs text-muted-foreground">Análises independentes abaixo: Saúde financeira usa seu próprio seletor de mês; o diagnóstico usa as configurações de precificação.</p>}<SaudeFinanceira /></div>
       <div className="mt-6"><DiagnosticoMarkup mostrarFaturamentoMinimo={false} /></div>
       {alertas.some((a) => a.nivel === "atrasado") && <p className="mt-4 flex items-center gap-2 text-xs text-muted-foreground"><AlertTriangle size={14} className="text-destructive" />Regularize primeiro os alertas vermelhos para manter o caixa sob controle.</p>}
     </div>

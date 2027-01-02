@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertasPainel, deslocarReferencia, evolucaoPainel, faturasNoPeriodo, intervaloPainel, PERIODO_PADRAO, resumoPainel, ticketMedioAnual } from "@/lib/painel";
+import { alertasPainel, deslocarReferencia, evolucaoPainel, faturasNoPeriodo, intervaloPainel, PERIODO_PADRAO, resumoPainel, ticketMedioAnual, validarIntervaloPainel } from "@/lib/painel";
 import { seed, type ContaPagar, type Orcamento } from "@/lib/store";
 
 const pedido = (id: string, data: string, status: Orcamento["status"], valor: number, extra: Partial<Orcamento> = {}): Orcamento => ({
@@ -25,6 +25,68 @@ function dbExemplo() {
 }
 
 describe("painel gerencial", () => {
+  it("analisa de 15 de janeiro a 18 de fevereiro incluindo os limites e excluindo os dias de fora", () => {
+    const db = dbExemplo();
+    db.orcamentos = [
+      pedido("1", "2026-01-14", "aprovado", 900),
+      pedido("2", "2026-01-15", "aprovado", 100),
+      pedido("3", "2026-02-18", "aprovado", 300),
+      pedido("4", "2026-02-19", "aprovado", 800),
+      pedido("5", "2026-02-01", "enviado", 700),
+      pedido("6", "2025-12-31", "aprovado", 50, { pago: true, dataPagamento: "2026-01-15" }),
+      pedido("7", "2025-12-30", "aprovado", 70, { pago: true, dataPagamento: "2026-02-18" }),
+      pedido("8", "2025-12-29", "aprovado", 90, { pago: true, dataPagamento: "2026-02-19" }),
+    ];
+    db.contas = [{ ...variavel, parcelas: [
+      { vencimento: "2026-01-14", valor: 100, paga: false },
+      { vencimento: "2026-01-15", valor: 20, paga: false },
+      { vencimento: "2026-02-18", valor: 30, paga: false },
+      { vencimento: "2026-02-19", valor: 100, paga: false },
+      { vencimento: "2025-12-10", valor: 40, paga: true, dataPagamento: "2026-02-18" },
+      { vencimento: "2025-12-11", valor: 80, paga: true, dataPagamento: "2026-02-19" },
+    ] }];
+    const intervalo = validarIntervaloPainel("2026-01-15", "2026-02-18");
+    const resumo = resumoPainel(db, "dia", intervalo.inicio, intervalo);
+    expect(resumo).toMatchObject({ intervalo, faturamento: 400, aprovados: 2, criados: 3, recebido: 120, pago: 40, aPagar: 50, aReceber: 400 });
+    expect(resumo.orcamentosAbertos).toEqual({ quantidade: 1, valor: 700 });
+    const pontos = evolucaoPainel(db, "dia", intervalo.inicio, intervalo);
+    expect(pontos.map((p) => [p.inicio, p.fim])).toEqual([["2026-01-15", "2026-01-31"], ["2026-02-01", "2026-02-18"]]);
+    expect(pontos.reduce((s, p) => s + p.faturamento, 0)).toBe(400);
+    expect(pontos.reduce((s, p) => s + p.recebido, 0)).toBe(120);
+    expect(pontos.reduce((s, p) => s + p.pago, 0)).toBe(40);
+    const ticket = ticketMedioAnual(db, intervalo.inicio, intervalo);
+    expect(ticket).toMatchObject({ faturamento: 400, pedidos: 2, ticketMedio: 200 });
+    expect(ticket.meses.map((m) => m.ticketMedio)).toEqual([100, 300]);
+  });
+
+  it("aceita um único dia e mantém o gráfico diário exato em intervalos curtos", () => {
+    const db = dbExemplo();
+    const intervalo = validarIntervaloPainel("2026-12-05", "2026-12-05");
+    expect(resumoPainel(db, "mes", intervalo.inicio, intervalo).faturamento).toBe(500);
+    expect(evolucaoPainel(db, "mes", intervalo.inicio, intervalo)).toMatchObject([{ inicio: "2026-12-05", fim: "2026-12-05", faturamento: 500 }]);
+    expect(evolucaoPainel(db, "ano", "2026-12-05", { inicio: "2026-12-05", fim: "2026-12-07" })).toHaveLength(3);
+  });
+
+  it("valida datas vazias, inexistentes e invertidas sem ampliar silenciosamente a análise", () => {
+    expect(() => validarIntervaloPainel("", "2026-02-18")).toThrow("Informe as datas inicial e final.");
+    expect(() => validarIntervaloPainel("2026-02-30", "2026-03-01")).toThrow();
+    expect(() => validarIntervaloPainel("2026-02-18", "2026-01-15")).toThrow("A data final deve ser igual ou posterior à data inicial.");
+    expect(() => resumoPainel(dbExemplo(), "dia", "2026-01-15", { inicio: "2026-02-18", fim: "2026-01-15" })).toThrow();
+  });
+
+  it("mantém meses de anos diferentes e não corta intervalos após 24 meses", () => {
+    const db = dbExemplo();
+    db.orcamentos = [pedido("1", "2025-12-31", "aprovado", 100), pedido("2", "2026-01-01", "aprovado", 300), pedido("3", "2027-01-15", "aprovado", 500)];
+    const intervalo = validarIntervaloPainel("2025-01-15", "2027-01-18");
+    const ticket = ticketMedioAnual(db, intervalo.inicio, intervalo);
+    expect(ticket.meses).toHaveLength(25);
+    expect(ticket.meses[11]).toMatchObject({ rotulo: "dez/25", ticketMedio: 100 });
+    expect(ticket.meses[24]).toMatchObject({ rotulo: "jan/27", ticketMedio: 500 });
+    expect(ticket.ticketMedio).toBe(300);
+    expect(evolucaoPainel(db, "dia", intervalo.inicio, intervalo).reduce((s, p) => s + p.faturamento, 0)).toBe(900);
+    expect(resumoPainel(db, "dia", intervalo.inicio, intervalo).faturamento).toBe(900);
+  });
+
   it("abre mostrando só o dia atual", () => {
     expect(PERIODO_PADRAO).toBe("dia");
     expect(intervaloPainel(PERIODO_PADRAO, "2026-12-05")).toEqual({ inicio: "2026-12-05", fim: "2026-12-05" });
