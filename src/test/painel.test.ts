@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertasPainel, deslocarReferencia, evolucaoPainel, faturasNoPeriodo, intervaloPainel, PERIODO_PADRAO, resumoPainel } from "@/lib/painel";
+import { alertasPainel, deslocarReferencia, evolucaoPainel, faturasNoPeriodo, intervaloPainel, PERIODO_PADRAO, resumoPainel, ticketMedioAnual } from "@/lib/painel";
 import { seed, type ContaPagar, type Orcamento } from "@/lib/store";
 
 const pedido = (id: string, data: string, status: Orcamento["status"], valor: number, extra: Partial<Orcamento> = {}): Orcamento => ({
@@ -74,6 +74,27 @@ describe("painel gerencial", () => {
     expect(evolucao.reduce((s, p) => s + p.pago, 0)).toBe(resumo.pago);
     expect(evolucaoPainel(db, "semana", "2026-12-10")).toHaveLength(7);
     expect(evolucaoPainel(db, "ano", "2026-12-10")).toHaveLength(12);
+  });
+
+  it("calcula o ticket médio de janeiro a dezembro pela data dos pedidos aprovados", () => {
+    const db = dbExemplo();
+    db.orcamentos.push(
+      pedido("6", "2026-01-10", "aprovado", 500),
+      pedido("7", "2026-01-20", "aprovado", 300),
+      pedido("8", "2026-01-25", "enviado", 900),
+      pedido("9", "2025-01-10", "aprovado", 1000),
+    );
+    const resumo = ticketMedioAnual(db, "2026-12-10");
+    expect(resumo.ano).toBe("2026");
+    expect(resumo.meses).toHaveLength(12);
+    expect(resumo.meses.map((mes) => mes.rotulo)).toEqual(["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]);
+    expect(resumo.meses[0]).toMatchObject({ nome: "Janeiro", faturamento: 800, pedidos: 2, ticketMedio: 400 });
+    expect(resumo.meses[2]).toMatchObject({ faturamento: 0, pedidos: 0, ticketMedio: 0 });
+    expect(resumo.meses[10]).toMatchObject({ faturamento: 100, pedidos: 1, ticketMedio: 100 });
+    expect(resumo.meses[11]).toMatchObject({ faturamento: 800, pedidos: 2, ticketMedio: 400 });
+    expect(resumo.faturamento).toBe(1700);
+    expect(resumo.pedidos).toBe(5);
+    expect(resumo.ticketMedio).toBe(340);
   });
 
   it("alerta fixa próxima, boleto aberto e orçamento aguardando retorno", () => {

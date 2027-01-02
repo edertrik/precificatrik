@@ -11,6 +11,14 @@ export type PontoEvolucao = IntervaloPainel & {
   recebido: number;
   pago: number;
 };
+export type PontoTicketMedio = {
+  mes: string;
+  rotulo: string;
+  nome: string;
+  faturamento: number;
+  pedidos: number;
+  ticketMedio: number;
+};
 export type AlertaPainel = {
   id: string;
   tipo: "pagar" | "receber" | "orcamento";
@@ -22,6 +30,20 @@ export type AlertaPainel = {
 };
 
 const DIA = 86400000;
+const MESES_TICKET = [
+  { rotulo: "jan", nome: "Janeiro" },
+  { rotulo: "fev", nome: "Fevereiro" },
+  { rotulo: "mar", nome: "Março" },
+  { rotulo: "abr", nome: "Abril" },
+  { rotulo: "mai", nome: "Maio" },
+  { rotulo: "jun", nome: "Junho" },
+  { rotulo: "jul", nome: "Julho" },
+  { rotulo: "ago", nome: "Agosto" },
+  { rotulo: "set", nome: "Setembro" },
+  { rotulo: "out", nome: "Outubro" },
+  { rotulo: "nov", nome: "Novembro" },
+  { rotulo: "dez", nome: "Dezembro" },
+] as const;
 const dataUTC = (data: string) => new Date(`${data}T12:00:00Z`);
 const iso = (data: Date) => data.toISOString().slice(0, 10);
 const somarDias = (data: string, dias: number) => iso(new Date(dataUTC(data).getTime() + dias * DIA));
@@ -189,6 +211,34 @@ export function evolucaoPainel(db: DB, periodo: PeriodoPainel, referencia: strin
       pago: soma(pagamentos.map((f) => f.parcela.valor)),
     };
   });
+}
+
+/** Ticket médio pela data do pedido: faturamento aprovado dividido pelos pedidos aprovados. */
+export function ticketMedioAnual(db: DB, referencia: string) {
+  const intervalo = intervaloPainel("ano", referencia);
+  const meses = mesesDoIntervalo(intervalo).map<PontoTicketMedio>((mes) => {
+    const aprovados = db.orcamentos.filter((o) => o.status === "aprovado" && o.data.startsWith(mes));
+    const faturamento = soma(aprovados.map((o) => totalOrc(db, o)));
+    const pedidos = aprovados.length;
+    const info = MESES_TICKET[Number(mes.slice(5, 7)) - 1];
+    return {
+      mes,
+      rotulo: info?.rotulo ?? mes,
+      nome: info?.nome ?? mes,
+      faturamento,
+      pedidos,
+      ticketMedio: pedidos ? round2(faturamento / pedidos) : 0,
+    };
+  });
+  const faturamento = soma(meses.map((mes) => mes.faturamento));
+  const pedidos = meses.reduce((total, mes) => total + mes.pedidos, 0);
+  return {
+    ano: intervalo.inicio.slice(0, 4),
+    meses,
+    faturamento,
+    pedidos,
+    ticketMedio: pedidos ? round2(faturamento / pedidos) : 0,
+  };
 }
 
 const diferencaDias = (inicio: string, fim: string) => Math.floor((dataUTC(fim).getTime() - dataUTC(inicio).getTime()) / DIA);

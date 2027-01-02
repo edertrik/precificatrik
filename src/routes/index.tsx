@@ -8,8 +8,8 @@ import {
 import { PageHeader, Badge } from "@/components/kit";
 import { SaudeFinanceira } from "@/components/saude-financeira";
 import { DiagnosticoMarkup } from "@/components/diagnostico-markup";
-import { EvolucaoFinanceira } from "@/components/painel-graficos";
-import { alertasPainel, deslocarReferencia, evolucaoPainel, PERIODO_PADRAO, resumoPainel, type AlertaPainel, type PeriodoPainel } from "@/lib/painel";
+import { EvolucaoFinanceira, TicketMedioMensal } from "@/components/painel-graficos";
+import { alertasPainel, deslocarReferencia, evolucaoPainel, PERIODO_PADRAO, resumoPainel, ticketMedioAnual, type AlertaPainel, type PeriodoPainel } from "@/lib/painel";
 import { brl, dataBR, saldoOrc, useDB } from "@/lib/store";
 
 export const Route = createFileRoute("/")({
@@ -112,6 +112,8 @@ function Painel() {
   const [filtroAlerta, setFiltroAlerta] = useState<"todos" | "pagar" | "receber">("todos");
   const resumo = resumoPainel(db, periodo, referencia);
   const evolucao = evolucaoPainel(db, periodo, referencia);
+  const ticket = ticketMedioAnual(db, referencia);
+  const mesReferencia = ticket.meses[Number(referencia.slice(5, 7)) - 1];
   const nome = (id: string) => db.pessoas.find((p) => p.id === id)?.nome ?? "Cliente não identificado";
   const alertas = alertasPainel(db, hoje, nome);
   const alertasFiltrados = alertas.filter((a) => filtroAlerta === "todos" || a.tipo === filtroAlerta);
@@ -190,6 +192,31 @@ function Painel() {
           </div>
           {alertasFiltrados.length > 6 && <p className="mt-3 text-center text-xs text-muted-foreground">+ {alertasFiltrados.length - 6} outros alertas</p>}
         </div>
+      </section>
+
+      <section className="card-glow mt-6 p-5 md:p-6" aria-label="Ticket médio mensal">
+        <TituloSecao eyebrow="Comercial" title={`Ticket médio por mês · ${ticket.ano}`} sub="Faturamento dos pedidos aprovados dividido pela quantidade de pedidos, pela data do pedido.">
+          <div className="flex flex-wrap gap-5 text-left sm:text-right">
+            <div>
+              <p className="text-xs text-muted-foreground">Ticket médio de {mesReferencia?.nome ?? "mês selecionado"}</p>
+              <p className="font-display text-xl font-bold text-primary">{brl(mesReferencia?.ticketMedio ?? 0)}</p>
+              <p className="text-[11px] text-muted-foreground">{mesReferencia?.pedidos ?? 0} {(mesReferencia?.pedidos ?? 0) === 1 ? "pedido aprovado" : "pedidos aprovados"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Média geral do ano</p>
+              <p className="font-display text-xl font-bold">{brl(ticket.ticketMedio)}</p>
+              <p className="text-[11px] text-muted-foreground">{ticket.pedidos} {ticket.pedidos === 1 ? "pedido aprovado" : "pedidos aprovados"}</p>
+            </div>
+          </div>
+        </TituloSecao>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-primary" />Ticket médio mensal</span>
+          <span>Janeiro a dezembro de {ticket.ano}</span>
+        </div>
+        <div className="overflow-x-auto">
+          <TicketMedioMensal dados={ticket.meses} />
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">Passe o cursor ou toque em uma barra para ver o faturamento e a quantidade de pedidos do mês.</p>
       </section>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-2 2xl:grid-cols-3">

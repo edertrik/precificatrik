@@ -120,6 +120,7 @@
 - [x] Reunir indicadores de vendas, pedidos, recebimentos e contas em aberto usando as datas corretas.
 - [x] Adicionar evolução financeira, composição de despesas, funil comercial e central de vencimentos.
 - [x] Testar cálculos, navegação, leitura responsiva e persistência dos dados existentes.
+- [x] Exibir gráfico de ticket médio mensal de janeiro a dezembro, valor do mês de referência e média geral anual.
 
 # Cadastros
 - [x] Cliente e fornecedor novos gravados com letras maiúsculas por padrão (nome, contato, endereço, observações); e-mail e telefones intactos.
